@@ -8,7 +8,12 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if (-not $Blender) {
-    $paths = @("$env:LOCALAPPDATA\Programs\Blender Foundation\Blender 5.2\blender.exe", "$env:ProgramFiles\Blender Foundation\Blender 5.2\blender.exe")
+    # 受限进程可能重定向 LOCALAPPDATA，同时检查实际的用户安装目录。
+    $paths = @(
+        "$env:LOCALAPPDATA\Programs\Blender Foundation\Blender 5.2\blender.exe",
+        "$env:USERPROFILE\AppData\Local\Programs\Blender Foundation\Blender 5.2\blender.exe",
+        "$env:ProgramFiles\Blender Foundation\Blender 5.2\blender.exe"
+    )
     $Blender = $paths | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $Blender) {
         $candidate = Get-Command blender -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
