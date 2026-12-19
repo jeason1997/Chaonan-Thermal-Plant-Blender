@@ -1,0 +1,33 @@
+# 保留 src、相机解算、原始材质、两张采样原片和对照页源码。
+# 安装 requirements.txt 中的依赖后运行 .\rebuild.ps1 -Task build 或 .\rebuild.ps1
+
+# Blender 和 Python 的临时文件
+/tmp/
+/logs/
+__pycache__/
+*.py[cod]
+*.blend[0-9]*
+*.blend@
+*.blend.tmp
+.venv/
+Thumbs.db
+.DS_Store
+
+# 只排除本工程的可再生成结果，手动另存的其他 .blend 仍会显示在 Git 里。
+/潮南热电厂.blend
+/潮南热电厂*.zip
+/surface/onsite.npz
+/images/CN_*.png
+/images/Detail_*.png
+/images/flight_*
+# 对照图与航线预览可从原片、上版成图和本版渲染结果恢复。
+# 只有这两张原片采样图供 src/recover.py 直接使用。
+/review/ref/*.jpg
+!/review/ref/CN_78.jpg
+!/review/ref/CN_82.jpg
+/review/v1/
+/review/thumb/
+/review/route/
+/同机位对照.jpg
+/细节对照.jpg
+/道路与远山.jpg

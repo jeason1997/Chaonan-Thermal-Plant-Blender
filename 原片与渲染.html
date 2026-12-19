@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮南热电厂 · 实景深化影像对照</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--fg:#eef3f8;--muted:#a2b1bf;--accent:#a2ded3;--line:#303b46}
+body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei UI",sans-serif;background:#10151b;color:var(--fg)}
+main{max-width:2500px;margin:auto;padding:clamp(14px,2.8vw,52px)}
+header,section,aside,footer,.bar,.row,figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:20px;border-bottom:1px solid var(--line)}
+.row{justify-content:flex-start}
+h1,h2,p,figure{margin:0}
+h1{font-size:clamp(22px,2vw,32px);font-weight:600;letter-spacing:.06em}
+h2{font-weight:500;font-size:clamp(16px,1.3vw,22px)}
+small,time,#count,nav span,#scale{font:14px/1.5 Consolas,monospace;color:var(--accent);font-variant-numeric:tabular-nums}
+small{letter-spacing:.06em}
+header p,aside span,footer,figcaption a{color:var(--muted);font-size:13px}
+section{padding:20px 0}
+button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+button{background:#1d2630;border:1px solid var(--line);border-radius:6px;padding:7px 14px}
+button:hover,a:hover{color:var(--accent)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button[aria-pressed=true]{color:#101a1e;background:var(--accent);border-color:var(--accent)}
+#pairs,#versions{gap:4px}
+#plates{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.photo{border:none;padding:0;background:#1e2730;display:block;width:100%;overflow:hidden;cursor:zoom-in}
+.photo img,nav img{aspect-ratio:16/9;width:100%;display:block;object-fit:contain}
+figcaption{padding:9px 0;font-weight:500}
+figcaption a{font-weight:400}
+aside{padding:15px 0}
+nav{display:grid;grid-template-columns:repeat(8,1fr);gap:8px}
+nav button{min-width:0;padding:0 0 4px;overflow:hidden;background:none;border-color:transparent}
+nav img{opacity:.66;margin-bottom:4px}
+nav span{color:var(--muted);font-size:13px}
+nav button[aria-current=true]{border-color:var(--accent);background:#203332}
+nav button[aria-current=true] span{color:var(--accent)}
+nav button:hover img,nav button[aria-current=true] img{opacity:1}
+footer{border-top:1px solid var(--line);padding-top:15px;margin-top:24px}
+dialog{width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:0;background:#080c0f;color:inherit}
+dialog[open]{display:flex;flex-direction:column}
+body:has(dialog[open]){overflow:hidden}
+.bar{padding:10px 14px;background:#11171d}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+#stage img[hidden]{display:none}
+#scale{text-align:center;min-width:44px}
+@media(max-width:930px){#plates{grid-template-columns:1fr}nav{display:flex;overflow-x:auto}nav button{flex:0 0 103px}header small,#frame,#detailTitle{display:none}.bar,.row{gap:6px}button{padding:6px 9px;font-size:13px}.bar{padding:7px}#pairs{flex-wrap:nowrap}}
+
+.extras{border-top:1px solid var(--line);margin-top:24px;padding-top:20px}
+.extras h2{margin:0 0 12px;font-size:15px}
+.extras h2 span{color:var(--muted);font-size:13px;font-weight:400;margin-left:16px}
+.extras .strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.strip a{color:var(--muted);font-size:13px}
+.strip a:hover{color:var(--accent)}
+.strip img{display:block;width:100%;margin-bottom:5px;border-radius:3px;aspect-ratio:16 / 9}
+@media(max-width:930px){.extras .strip{grid-template-columns:repeat(2,minmax(0,1fr))} .extras h2 span{display:block;margin:5px 0}}
+#focus{margin:20px 0 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#focus span{color:var(--muted);font-size:13px;margin-right:6px}
+#focus button{font-size:13px;border-radius:4px;padding:6px 10px}
+#focus button:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:480px){#pairs{gap:2px;max-width:100%}#pairs button{font-size:12px;padding:5px 7px}.bar .row{gap:3px}.bar button{font-size:11px;padding:6px}#scale{min-width:34px;font-size:11px}}
+[hidden]{display:none!important}
+#plates:has(figure:only-child){grid-template-columns:1fr}
+#notice{padding:20px 0;color:var(--muted)}
+code{display:inline-block;color:var(--accent);padding:4px 10px;background:#1d2630;border-radius:4px}
+</style>
+<main>
+<header><div class="row"><h1>潮南热电厂</h1><p>汕头中圣科营热电有限公司</p></div><small>BLENDER　/　CYCLES　 ·　 实景深化</small></header>
+<div id="notice" hidden></div>
+<section>
+<div class="row"><time id="clock"></time><h2 id="shot"></h2></div>
+<div class="row" id="pairs"><button>原片 · 实景深化</button><button>上版 · 实景深化</button><button>原片 · 上版</button></div>
+</section>
+<div id="plates"></div>
+<aside>
+<div class="row"><button id="prev" aria-label="上一机位">←</button><button id="next" aria-label="下一机位">→</button><span id="count"></span><span id="frame"></span></div>
+<div class="row"><span>点击画面放大</span><button id="open">全屏对比　⛶</button></div>
+</aside>
+<nav aria-label="机位列表"></nav>
+<div id="focus"><span>局部放大</span></div>
+<div class="extras"><h2>补充视角<span>从场景中另选的观察位置，点击查看 1920 × 1080 原图</span></h2><div class="strip"><a target="_blank" rel="noopener" href="images/Detail_01.png"><img alt="化水院与化验室" data-thumb="review/thumb/Detail_01.jpg">化水院与化验室　↗</a><a target="_blank" rel="noopener" href="images/Detail_02.png"><img alt="南区处理池与泵房" data-thumb="review/thumb/Detail_02.jpg">南区处理池与泵房　↗</a><a target="_blank" rel="noopener" href="images/Detail_03.png"><img alt="北区工业园" data-thumb="review/thumb/Detail_03.jpg">北区工业园　↗</a><a target="_blank" rel="noopener" href="images/Detail_04.png"><img alt="烟道与钢构" data-thumb="review/thumb/Detail_04.jpg">烟道与钢构　↗</a><a target="_blank" rel="noopener" href="images/Detail_05.png"><img alt="行政院与球场" data-thumb="review/thumb/Detail_05.jpg">行政院与球场　↗</a></div></div>
+<footer><a id="route" href="航线核验.html">查看 83 个航线机位预览　↗</a><p>方向键切换机位。全屏时用空格切换对比画面，滚轮缩放，拖动查看细节。</p><p>时间取自原视频。主体依据多视角估算，外围建筑与地形为近似重建。</p></footer>
+</main>
+<dialog id="viewer" aria-label="全屏对比">
+<div class="bar">
+<div id="versions" class="row"><button>原片</button><button>上版</button><button>实景深化</button></div>
+<span id="detailTitle"></span>
+<div class="row"><button id="less" aria-label="缩小">−</button><span id="scale"></span><button id="more" aria-label="放大">＋</button><button id="reset">适应</button><button id="close">关闭</button></div>
+</div>
+<div id="stage"><img draggable="false" alt="原片"><img draggable="false" alt="上版"><img draggable="false" alt="实景深化"></div>
+</dialog>
+<script>
+const shots=[[0,'开场 · 厂区全貌'],[9,'掠过锅炉与田野'],[17,'南侧储罐与处理池'],[26,'锅炉与烟气管道'],[31,'南向海堤和水厂'],[38,'海岸与输电塔'],[48,'五座锅炉'],[53,'转向北部工业园'],[58,'向北看行政院'],[64,'西北田野和村落'],[69,'三跨料棚'],[75,'接近烟囱'],[78,'云纹与检修平台'],[79,'转向筒口'],[80,'俯瞰筒口'],[82,'输煤廊桥']];
+const el=id=>document.getElementById(id),nav=document.querySelector('nav'),dlg=el('viewer'),stage=el('stage')
+const pairings=[[0,2],[1,2],[0,1]],names=['原片','上版','实景深化']
+let sel=0,pair=0,active=2,z=1,x=0,y=0,drag
+const pad=n=>('0'+n).slice(-2),sec=i=>Math.round(((i==82?4902:i*60)+(i>=60?1:0))*1001/30)/1000, stamp=i=>pad(Math.floor(sec(i)/60))+':'+pad(Math.floor(sec(i)%60))
+function src(v,j=sel){return ['review/ref/','review/v1/','images/'][v]+'CN_'+pad(shots[j][0])+(v===2?'.png':'.jpg')}
+// 逐个机位确认本地文件。缺缩略图时，直接用同一机位的成图。
+const exists=url=>new Promise(resolve=>{
+ const image=new Image()
+ image.onload=()=>resolve(true)
+ image.onerror=()=>resolve(false)
+ image.src=url
+})
+let available=[],ready=false
+async function prepare(){
+ const extras=Array.from(document.querySelectorAll('.strip a'))
+ await Promise.all(extras.map(async a=>{
+  const im=a.querySelector('img')
+  if(!await exists(a.getAttribute('href'))){a.remove();return}
+  im.src=await exists(im.dataset.thumb)?im.dataset.thumb:a.getAttribute('href')
+ }))
+ document.querySelector('.extras').hidden=!document.querySelector('.strip a')
+ const records=await Promise.all(shots.map(async (shot,j)=>{
+  const [ref,old,current]=await Promise.all([0,1,2].map(v=>exists(src(v,j))))
+  return {shot,versions:[ref,old,current],thumb:current&&await exists('review/thumb/CN_'+pad(shot[0])+'.jpg')}
+ }))
+ const valid=records.filter(r=>r.versions[2])
+ shots.splice(0,shots.length,...valid.map(r=>r.shot))
+ available=valid.map(r=>r.versions)
+ if(!shots.length){
+  for(const q of ['section','aside','nav','#focus','footer p:first-of-type'])document.querySelector(q).hidden=true
+  el('notice').hidden=false
+  el('notice').innerHTML='尚未找到航拍机位的渲染图。按 README 准备依赖，在项目根目录用 PowerShell 运行 <code>.\\rebuild.ps1</code>，完成后刷新此页。'
+  for(const {shot:[i,name],versions} of records){
+   if(!versions[0]||![78,82].includes(i))continue
+   const f=document.createElement('figure'),path='review/ref/CN_'+i+'.jpg'
+   f.innerHTML='<a href="'+path+'"><img style="width:100%" alt="航拍原片" src="'+path+'"></a><figcaption>原视频参考帧 · '+stamp(i)+'　'+name+'</figcaption>'
+   el('plates').append(f)
+  }
+  return
+ }
+ for(const [j,{shot:[i,name],thumb}] of valid.entries()){
+  const b=document.createElement('button')
+  b.title=name;b.innerHTML='<img alt="" src="'+(thumb?'review/thumb/CN_'+pad(i)+'.jpg':src(2,j))+'"><span>'+stamp(i)+'</span>'
+  b.onclick=()=>show(j);nav.append(b)
+ }
+ Array.from(el('focus').querySelectorAll('button')).forEach((b,j)=>b.hidden=!shots.some(s=>s[0]===focusViews[j][1]))
+ el('focus').hidden=!el('focus').querySelector('button:not([hidden])')
+ ready=true
+ show(Math.max(0,shots.findIndex(s=>s[0]===initial)))
+}
+function choose(p){
+ const has=v=>available[sel][v]
+ pair=pairings[p].every(has)?p:0
+ if(!pairings[pair].every(has))pair=has(1)?1:0
+ p=pair
+ Array.from(el('pairs').children).forEach((b,i)=>b.hidden=!pairings[i].every(has))
+ Array.from(el('versions').children).forEach((b,i)=>b.hidden=!has(i))
+ el('open').textContent=has(0)||has(1)?'全屏对比　⛶':'全屏查看　⛶'
+ document.querySelector('footer p').textContent=has(0)||has(1)?'方向键切换机位。全屏时用空格切换对比画面，滚轮缩放，拖动查看细节。':'方向键切换机位。全屏时滚轮缩放，拖动查看细节。'
+ Array.from(el('pairs').children).forEach((b,i)=>b.setAttribute('aria-pressed',i===p))
+ el('plates').replaceChildren()
+ for(let v of pairings[p].filter(has)){
+  const f=document.createElement('figure')
+  f.innerHTML='<button class="photo"><img alt="'+names[v]+'" src="'+src(v)+'"></button><figcaption>'+names[v]+'<a target="_blank" rel="noopener" href="'+src(v)+'">查看原图 · '+(v===2?'PNG':'JPEG')+' ↗</a></figcaption>'
+  f.firstElementChild.onclick=()=>openView(v)
+  el('plates').append(f)
+ }
+}
+function show(n){
+ sel=(n+shots.length)%shots.length
+ const [i,name]=shots[sel]
+ el('clock').textContent=stamp(i)+'.'+sec(i).toFixed(3).slice(-3)
+ el('route').href='航线核验.html?shot='+i
+ el('shot').textContent=name
+ el('detailTitle').textContent=stamp(i)+'　'+name
+ el('count').textContent=pad(sel+1)+' / '+shots.length
+ el('frame').textContent='Blender 第 '+(i===82?4903:60*i+1)+' 帧'
+ Array.from(nav.children).forEach((b,j)=>b.setAttribute('aria-current',j===sel))
+ if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=nav.children[sel].offsetLeft-nav.offsetLeft-12
+ choose(pair)
+ if(dlg.open){loadImages();version(active)}
+}
+function version(n){
+ if(!available[sel][n])n=2
+ active=n
+ Array.from(el('versions').children).forEach((b,i)=>{b.setAttribute('aria-pressed',i===n);stage.children[i].hidden=i!==n})
+}
+function loadImages(){Array.from(stage.children).forEach((im,i)=>available[sel][i]?im.src=src(i):im.removeAttribute('src'))}
+function redraw(){
+ const w=stage.clientWidth,h=stage.clientHeight
+ function clamp(a,m){return Math.min(Math.max(a,-m),m)}
+ x=clamp(x,Math.max(0,(z*Math.min(w,h*16/9)-w)/2))
+ y=clamp(y,Math.max(0,(z*Math.min(h,w*9/16)-h)/2))
+ for(const im of stage.children)im.style.transform='translate('+x+'px,'+y+'px) scale('+z+')'
+ el('scale').textContent=Math.round(z*100)+'%'
+}
+function zoom(f,u=0,v=0){
+ let a=Math.max(1,Math.min(z*f,10))
+ x=u+(x-u)*a/z;y=v+(y-v)*a/z;z=a;redraw()
+}
+function reset(){z=1;x=y=0;redraw()}
+function openView(n){
+ dlg.showModal();loadImages();version(n);reset()
+ if(document.fullscreenEnabled)document.documentElement.requestFullscreen().catch(()=>{})
+}
+dlg.onclose=()=>{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+stage.onwheel=e=>{e.preventDefault();const b=stage.getBoundingClientRect();zoom(e.deltaY<0?1.25:.8,e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2)}
+stage.onpointerdown=e=>{stage.setPointerCapture(e.pointerId);drag=[e.clientX-x,e.clientY-y]}
+stage.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];redraw()}}
+stage.onlostpointercapture=()=>drag=null
+stage.ondblclick=()=>z>1?reset():zoom(2)
+window.addEventListener('resize',redraw)
+Array.from(el('pairs').children).forEach((b,i)=>b.onclick=()=>choose(i))
+Array.from(el('versions').children).forEach((b,i)=>b.onclick=()=>version(i))
+el('prev').onclick=()=>show(sel-1);el('next').onclick=()=>show(sel+1)
+el('open').onclick=()=>openView(pairings[pair][1]);el('close').onclick=()=>dlg.close()
+el('more').onclick=()=>zoom(1.5);el('less').onclick=()=>zoom(1/1.5);el('reset').onclick=reset
+document.addEventListener('keydown',e=>{
+ if(!ready)return
+ if(e.key==='ArrowLeft')show(sel-1)
+ if(e.key==='ArrowRight')show(sel+1)
+ if(dlg.open&&e.code==='Space'){e.preventDefault();if(!e.repeat){let [a,b]=pairings[pair];version(active===a?b:a)}}
+})
+// 每个选区保存视频像素位置，在三张同尺寸成片之间保持相同的视野
+const focusViews=[
+ ['重车转弯',82,949,451,610],['白楼和泵房',82,1416,251,770],['远山与鱼塘',0,577,255,1070],
+ ['林缘',78,597,346,968],['村镇与农田',69,819,331,1020],['海岸线',38,566,267,1104],
+ ['板面漆层',82,371,639,756],['烟道',26,905,836,835],['烟囱风化',78,1271,527,506]
+]
+for(const [label,n,cx,cy,span] of focusViews){
+ const button=document.createElement('button')
+ button.textContent=label
+ button.onclick=()=>{
+  show(shots.findIndex(a=>a[0]===n))
+  openView(pairings[pair][1])
+  function aim(){
+   const w=stage.clientWidth,h=stage.clientHeight,base=Math.min(w/1920,h/1080)
+   const crop=Math.min(w/span,h/(span*.57))
+   z=Math.max(1,Math.min(7,crop/base))
+   x=(960-cx)*base*z;y=(540-cy)*base*z
+   redraw()
+  }
+  requestAnimationFrame(aim)
+  document.addEventListener('fullscreenchange',aim,{once:true})
+ }
+ el('focus').append(button)
+}
+const initial=Number(new URLSearchParams(location.search).get('shot'))
+document.querySelector('main').inert=true
+prepare().finally(()=>{document.querySelector('main').inert=false})
+</script>
+</html>

@@ -1,0 +1,152 @@
+[
+  {
+    "name": "Concrete Floor 02",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/concrete_floor_02",
+    "files": [
+      {
+        "path": "materials/concrete_floor_02/Diffuse_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_02/concrete_floor_02_diff_2k.jpg",
+        "size": 3310792,
+        "sha256": "b08a20dcb306d08ee7f4a05ec216b19b7fd37e95745998ec5f81ecedaac1f0e9"
+      },
+      {
+        "path": "materials/concrete_floor_02/Displacement_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_02/concrete_floor_02_disp_2k.jpg",
+        "size": 438795,
+        "sha256": "42d7bc227614d6a12a7d0d4f009bd17db478965957b9b23b87daceaa10eb1d08"
+      },
+      {
+        "path": "materials/concrete_floor_02/Rough_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/concrete_floor_02/concrete_floor_02_rough_2k.jpg",
+        "size": 1417673,
+        "sha256": "cb539b0f8fdc8c63241683e01c923eb040fa701ec4c60cff27b674294746ae67"
+      }
+    ]
+  },
+  {
+    "name": "Gravel Concrete 04",
+    "authors": [
+      "Dimitrios Savva"
+    ],
+    "source": "https://polyhaven.com/a/gravel_concrete_04",
+    "files": [
+      {
+        "path": "materials/gravel_concrete_04/Diffuse_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_concrete_04/gravel_concrete_04_diff_2k.jpg",
+        "size": 3572430,
+        "sha256": "43e06b21376c1a470fd85065a86a25e8fd3edc05bffab007b032b6e3bbbed738"
+      },
+      {
+        "path": "materials/gravel_concrete_04/Displacement_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_concrete_04/gravel_concrete_04_disp_2k.jpg",
+        "size": 1495540,
+        "sha256": "1de17da722c7165a1410f199e7e6880fc877d9408ac7761e5938a83ca54aa45a"
+      },
+      {
+        "path": "materials/gravel_concrete_04/Rough_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/gravel_concrete_04/gravel_concrete_04_rough_2k.jpg",
+        "size": 1905488,
+        "sha256": "7d9db16edc03d38aaeeb4f35396543420ed0e62dab0b59cbab05f12e7fcab1fc"
+      }
+    ]
+  },
+  {
+    "name": "Grey Plaster 03",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/grey_plaster_03",
+    "files": [
+      {
+        "path": "materials/grey_plaster_03/Diffuse_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_plaster_03/grey_plaster_03_diff_2k.jpg",
+        "size": 2284426,
+        "sha256": "5d0fa0b107b1fe6513701d3e2606cce25da4f0f1c4290dc063cd2c8f88196039"
+      },
+      {
+        "path": "materials/grey_plaster_03/nor_gl_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_plaster_03/grey_plaster_03_nor_gl_2k.jpg",
+        "size": 2572971,
+        "sha256": "c02be4797ae113e83899981986eefc0b4e6baa64b41a723bd26e639547603ba7"
+      },
+      {
+        "path": "materials/grey_plaster_03/Rough_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/grey_plaster_03/grey_plaster_03_rough_2k.jpg",
+        "size": 1926962,
+        "sha256": "03283a3f9f4ae9de7b4040265648126a7562b52e73bc2ed712f965192afd095c"
+      }
+    ]
+  },
+  {
+    "name": "Rusty Metal 03",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "source": "https://polyhaven.com/a/rusty_metal_03",
+    "files": [
+      {
+        "path": "materials/rusty_metal_03/Diffuse_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_diff_2k.jpg",
+        "size": 2860689,
+        "sha256": "7bd898b6218ab9fb9ddbe07fa7706efb761552252f3e0dc78798b03fef2b2fa2"
+      },
+      {
+        "path": "materials/rusty_metal_03/nor_gl_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_nor_gl_2k.jpg",
+        "size": 2697389,
+        "sha256": "3b4074ac7b6d9c489abcafd2dababfeedd9dc4b8d2d1156d48de4aee3f186543"
+      },
+      {
+        "path": "materials/rusty_metal_03/Rough_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/rusty_metal_03/rusty_metal_03_rough_2k.jpg",
+        "size": 1548838,
+        "sha256": "25d7b615597d593a1fe4a037b75f5f6f709aae8245d9aa92a93d5a9a170ddad4"
+      }
+    ]
+  },
+  {
+    "name": "Worn Asphalt",
+    "authors": [
+      "Amal Kumar"
+    ],
+    "source": "https://polyhaven.com/a/worn_asphalt",
+    "files": [
+      {
+        "path": "materials/worn_asphalt/Diffuse_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_diff_2k.jpg",
+        "size": 3573942,
+        "sha256": "8313d3f8d25515d6ef0be59d461cdeb0feb484694eae385711ecf688c0afa4de"
+      },
+      {
+        "path": "materials/worn_asphalt/nor_gl_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_nor_gl_2k.jpg",
+        "size": 5863366,
+        "sha256": "114db3391e7d74c03758b06c8af2901a2c9392cf4cb37e7a8a3254a3235ce63e"
+      },
+      {
+        "path": "materials/worn_asphalt/Rough_2k.jpg",
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/worn_asphalt/worn_asphalt_rough_2k.jpg",
+        "size": 1823718,
+        "sha256": "71572c4d7f3b4f33bd45f2b25368b853101e58c85c826a7109bab851eb847a6a"
+      }
+    ]
+  },
+  {
+    "name": "Kloofendal Overcast (Pure Sky)",
+    "authors": [
+      "Greg Zaal"
+    ],
+    "source": "https://polyhaven.com/a/kloofendal_overcast_puresky",
+    "files": [
+      {
+        "path": "materials/sky/kloofendal_overcast_puresky_2k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/kloofendal_overcast_puresky_2k.hdr",
+        "size": 4335717,
+        "sha256": "312b1b04b7f10057a4f1418abc59d1166c8933cc93fc72051502edaf8d6b2fcd"
+      }
+    ]
+  }
+]

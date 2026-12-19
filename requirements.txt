@@ -1,0 +1,4 @@
+# 仅供系统 Python 3.13 离线生成场景材质，Blender 使用自身的 Python 环境。
+numpy==2.5.1
+Pillow==12.3.0
+scipy==1.18.1
