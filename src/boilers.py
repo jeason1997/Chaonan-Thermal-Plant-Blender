@@ -1,5 +1,5 @@
 """沿主厂房南北排布的五套锅炉、除尘、输煤和汽机房。长度单位为米。"""
-from geo import box, cyl, rod, mesh, group, mat
+from geo import lamps, box, cyl, rod, mesh, group, mat
 from math import hypot,pi,sin,cos
 from random import Random
 
@@ -166,13 +166,22 @@ def front(w,y,L,h,j,big):
                 box((w-.87,y+i*j,z),(.52,.77,.63),frame)
         box((w-1.,y,4.48*L),(.47,.92,.91),frame)
         box((w+.08,y,h-9.18),(2.22,2*j,4.5),blanket)
+        # 原片 38、48 大炉围板的六个突出检查口，底部为整幅浅色板
+        box((w-.04,y,L*1.54),(.16,1.91*d,L*.69),lining)
         box((w-1,y,h-11.43),(1.39,2*j+.15,.18),silver)
         for n in range(-5,6,2):
-            box((w-1.04,y+n*j*.147,h-9.57),(.13,.78,.26),silver)
+            box((w-1.123,y+n*j*.147,h-9.57),(.231,.811,.317),'deded8')
         for n in range(-13,14):
             box((w-.45,y+n*j*.074,h-12.7),(.25,.12,2.41),iron)
     else:
         box((w-1.36,y,h-8.36),(3.2,j*2,.22),silver)
+        # 西立面检修层下沿为一整条浅灰色挡雨板，双立管上翻到檐底
+        box((w-2.881,y,h-8.92),(.134,2*j+.25,1.28),lining)
+        for i in S:
+            box((w-1.12,y+i*1.33,h-5.3),(.31,.34,6.02),lining)
+            box((w-1.18,y+i*1.01,h-15.89),(.252,.28,11.24),frame)
+            for k in range(3):
+                box((w-1.27,y+i*1.01,h-12.45-3.43*k),(.33,.34,.12),iron)
         box((w-.34,y,h-9.21),(2.12,j*1.98,1.21),lining)
         box((w-.34,y,h-10.12),(2.25,j*1.85,.49),iron)
         box((w-.24,y,h-7.63),(1.23,5.66,1.28),dark)
@@ -326,7 +335,8 @@ def dust(x,y,w,big,z):
     # 布袋除尘器灰斗、烟道与低位输灰栈桥
     a,b=(9.61,9.63) if big else (8.46,6.43)
     h=21.45 if big else 19.65
-    box((x,y,h-6),(2*a,2*b,8.85),blanket)
+    skin=mat('除尘器 · 铝板护套','b1b3b2' if big else 'd3cec5',.12,.58,.225,.63)
+    box((x,y,h-6),(2*a,2*b,8.85),skin)
     box((x,y,h-1.14),(2*a-1.62,2*b-1.85,1.74),dark)
     for i in S:
         for j in (-1,0,1):
@@ -353,16 +363,16 @@ def dust(x,y,w,big,z):
         for i in S:rod((x+a*k/26,y,h+1.19),(x+a*k/26,y+i*(b+.62),h+.02),.02,dustcap,5)
     box((x,y,h+1.23),(2*a+1,1.51,.117),dustcap)
     # 西侧总管法兰与风机
-    dx=x-a-19
-    box((19+dx/2,y,z),(dx,3,3.12),silver)
-    for t in range(1,8):
-        box((19+dx*t/8,y,z),(.1,3.22,3.32),frame)
+    # 通向吸收塔的支管以 fans.inlet 给出的同一中心线为准
     u=x-a-4.8
-    box((u,y,(z+4)/2),(3.9,3.8,z-4),frame)
-    rod((u,y-2.15,z-2),(u,y+2.15,z-2),2.19,iron,n=20)
+    # 北台风机布在接头正下方，机壳退让渐扩段
+    v=65.5 if y>60 else y
+    if y>60:z=15.55
+    box((u,v,(z+4)/2),(3.9,3.8,z-4),frame)
+    rod((u,v-2.15,z-2),(u,v+2.15,z-2),2.19,iron,n=20)
     for i in S:
-        box((u+i*1.7,y,(z-1)*.5),(.34,3.95,z-1),iron)
-    box((u,y,9.2),(8.5,6.8,.31),'137faf')
+        box((u+i*1.7,v,(z-1)*.5),(.34,3.95,z-1),iron)
+    if not big:box((u,v,9.2),(8.5,6.8,.31),'137faf')
     box(((x+a+w)*.5,y,6.36),(w-x-a,4.3,3.6),iron)
     for t in range(1,6):
         box((x+a+(w-x-a)*t/6,y,6.36),(.16,4.52,3.84),frame)
@@ -384,7 +394,7 @@ def dust(x,y,w,big,z):
             box((u,y,h-10.52-.48*k),(.46,2*b,.23),iron)
         # 主烟道防雨挡板与电机散热肋
         for k in range(12):
-            box((x-a-5.78+k*.18,y+i*2.26,z-2),(.082,.42,2.31),frame)
+            box((x-a-5.78+k*.18,(65.5 if y>60 else y)+i*2.26,z-2),(.082,.42,2.31),frame)
         for j in S:
             u=x-a-4.8+3.46*j
             box((u,y+i*2.83,4.64),(.22,.22,9.2),iron)
@@ -399,10 +409,12 @@ def dust(x,y,w,big,z):
 
 def turbine(x,y,l,h):
     # 连续天窗和屋面通风器
-    box((x,y,h/2),(21,l,h),wall)
-    box((x+6,y,h-.5),(21,l-.5,1.26),'22529b')
-    box((x+12.8,y,(h-1)/2),(9,l-.3,h-1),wall)
-    box((x-7,y,h+.18),(8,l,.42),mat('汽机间磨损地坪','888687',.09,.68,.31,.67))
+    # 原片 38 号炉间可见的银灰竖板、48 号南端白墙
+    skin=mat('汽机间 · 素色墙板','d3d3cb',.025,.68,.126,.64)
+    box((x,y,h/2),(21,l,h),skin)
+    box((x+6,y,h-.5),(21,l-.5,1.26),'b7b4ae')
+    box((x+12.8,y,(h-1)/2),(9,l-.3,h-1),skin)
+    box((x-7,y,h+.18),(8,l,.42),mat('汽机间磨损地坪','bbb6ae',.09,.68,.31,.67))
     box((x-10.35,y,h-2.93),(1.31,l,5.86),mat('汽机间护板','d3d0c9',.02,.71,.18,.84))
     for z in (3.19,4.23,4.96):
         rod((x-11.3,y-l*.5,z),(x-11.3,y+l*.5,z),.23,frame)
@@ -424,23 +436,44 @@ def turbine(x,y,l,h):
         box((x-11,v,h*.5),(.88,.52,h),wall)
     for t in range(24):
         v=y-l/2+(t+.5)*l/24
+        if t==0:
+            for k in range(1,6):
+                box((x-10.63,v,4.21*k),(.34,1.62,1.81),dark)
         box((x-11.11,v,h-3.11),(.32,2.05,2.02),dark)
-        box((x-10.62,v,h-8.85),(.32,2.22,2.55),dark)
-        box((x-10.6,v-2.76,h*.5),(.41,.5,h),'bfbeb9')
-        box((x-3.38,v,h+.42),(1.48,2.63,.82),silver)
-        box((x-3.52,v,h+.91),(1.87,2.78,.24),frame)
+        if t==0:box((x-10.62,v,h-8.85),(.32,1.55,1.89),dark)
+        box((x-10.6,v-2.76,h*.5),(.41,.5,h),skin)
+        if t%6==3 and v>46:
+            box((x-3.38,v,h+.42),(1.48,2.63,.82),silver)
+            box((x-3.52,v,h+.91),(1.87,2.78,.24),frame)
         for k in range(1,5):
             box((x+17.31,v,4.5*k),(.21,4.33,2.55),dark)
-        if t%4==2:
+        if t%4==2 and v>46:
             box((x-7.2,v,h+.68),(2,3.4,.75),silver)
             for i in S:
                 cyl((x-7.2,v+i*.82,h+1.2),.64,.42,iron,n=12)
+
+    # 00 号镜头，采光高侧窗与分段退台。由 x=109 的西沿反求顶高约 37–38 米
+    for a,b,top in [(-70.9,-15.1,37.86),(-14.79,13.08,36.95),(13.35,44.29,36.89)]:
+        v=(a+b)/2
+        u=113.71
+        box((u,v,(top+h+.33)/2),(8.81,b-a,top-h-.33),skin)
+        box((u,v,top+.042),(8.96,b-a+.08,.11),'868988')
+        rail(u-4.36,a,top+.13,0,b-a,frame)
+        rail(u+4.36,a,top+.13,0,b-a,frame)
+        n=round((b-a)/3.15)
+        for j in range(n):
+            t=a+(b-a)*(j+.5)/n
+            box((u+4.43,t,top-2.11),(.17,1.91,1.71),'41484a')
+            box((u+4.54,t,top-2.11),(.068,.073,1.72),frame)
+            box((u+4.43,t,top-3.04),(.41,2.02,.14),skin)
+    for k in range(9):
+        box((x-10.59,y-l/2+.87+.61*k,h*.48),(.119,.062,h*.93),skin)
 
 
 def chute(x,y,z,end,top):
     # 平行带式输送机封闭通廊
     slope=(top-z)/(end-x)
-    for d,rise,r,m in [(2.8,0,2.3,blue),(2.96,2.45,.295,wall),(2.935,-2.31,.295,iron)]:
+    for d,rise,r,m in [(2.8,0,2.3,'037fb8'),(2.96,2.45,.295,'e1ddd5'),(2.935,-2.31,.295,iron),(.144,2.83,.091,'f5eee3')]:
         p=[(a,y+d*j,u+rise+r*k) for a,u in [(x,z),(end,top)] for j,k in [(-1,-1),(1,-1),(1,1),(-1,1)]]
         mesh(p,[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],m)
     for i in range(30):
@@ -448,7 +481,10 @@ def chute(x,y,z,end,top):
         b=x+(i+1)*(end-x)/30
         h=z+slope*(a-x)
         for s in S:
-            box(((a+b)/2,y+s*2.8,h+.34),(1.31,.08,.89),black)
+            c=(a+b)*.5
+            box((c,y+s*2.8,h+.34),(1.49,.08,.92),black)
+            box((c,y+s*2.865,h+.34),(.071,.08,.92),frame)
+            box((c,y+s*2.867,h-.137),(1.53,.078,.069),frame)
         if i%9==5:
             box((a,y,h-2.3),(1,6,.49),wall)
             for j in S:
@@ -579,6 +615,7 @@ def process(x,y,h,a,b,big,n):
         for z in (L*2+3,L*4+3,L*6+2):
             rod((w,y+i*b,z),(w-.93,y+i*b,z+.3),.061,iron,6)
             box((w-.94,y+i*b,z+.28),(.58,.44,.191),iron)
+            lamps.append(('检修',w-.94,y+i*b,z+.184))
             box((w-.94,y+i*b,z+.16),(.49,.38,.055),'f1dfb7')
     # 起吊悬臂按机组交错布置
     sign=(-1 if n%2 else 1)
@@ -649,25 +686,26 @@ def build():
     wet=mat('泛水 · 旧密封胶','59575a',.27,.226,.32,.63)
     rust=mat('积锈 · 雨水缝','96755d',.22,.67,.46,.95)
     gutter=mat('镀锌板 · 沟槽','7d8386',.36,.48,.36,.74)
-    recoat=mat('浅灰聚酯 · 局部换板','d7d0cc',.29,.31,.19,.31)
+    recoat=mat('浅灰聚酯 · 局部换板','b9b3b2',.4,.235,.19,.31)
     floor=mat('混凝土 · 输灰平台','c2ad9c',.05,.69,.34,.45)
     global enamel,cap,faded,blanket,lining,panel,glass,walk,patina,frame,iron,silver
-    enamel=mat('锅炉四 · 烤漆钢板','2788ca',metal=.31,rough=.25,weather=.12)
+    enamel=mat('锅炉四 · 烤漆钢板','188cce',metal=.21,rough=.25,weather=.12)
     faded=mat('锅炉五 · 旧漆面','598bc3',metal=.21,rough=.253,weather=.225)
-    cap=mat('锅炉浅灰铝皮屋面','e5dcd8',metal=.32,rough=.291,weather=.135)
-    panel=mat('锅炉罩 · 海蓝彩钢','0d82c2',.16,.38,.27,.92)
-    blanket=mat('耐火层外护面','bfbdbb',.21,.55,.39,1.3)
-    lining=mat('炉墙保温铝皮','b9c3c9',.20,.414,.34,1.97)
-    glass=mat('车间烟灰玻璃','98a3b5',.22,.23,.21,.9)
+    cap=mat('锅炉浅灰铝皮屋面','b3b0ae',metal=.41,rough=.218,weather=.135)
+    panel=mat('锅炉罩 · 海蓝彩钢','007dca',.09,.44,.27,.92)
+    blanket=mat('锅炉 · 灰色隔热板','c7c6c4',.15,.57,.217,1.3)
+    lining=mat('锅炉 · 炉墙银灰护板','bac2c8',.15,.45,.195,1.14)
+    glass=mat('车间烟灰玻璃','8795a3',.16,.38,.21,.9)
     walk=mat('检修平台积灰','a28d77',.21,.58,.5,1.16)
     patina=mat('烟道雨渍','706668',.26,.58,.47,1.07)
-    frame=mat('灰漆钢桁架','b4b4b6',.235,.5,.36,1.37)
-    iron=mat('炉内镀锌件','948d81',.23,.42,.39,1.17)
+    frame=mat('锅炉 · 浅灰型材','b6b9bb',.172,.53,.27,1.37)
+    iron=mat('锅炉 · 灰色支架','8c8d90',.21,.51,.25,1.17)
     silver=mat('高温管铝箔','e0dfdf',.41,.41,.24,.8)
-    rows=[67,38,9,-21,-53]
+    rows=[67,38,9.8,-21,-53]
     group('汽机间与输煤廊道')
-    turbine(120,1,166,27)
-    chute(34,85,20.5,114,32)
+    # 38 与 48 号西立面角点交会，南墙止于 y=-73
+    turbine(120,5.25,156.5,32.65)
+    chute(37.2,84,16.7,114,35.7)
     box((62,2,4.26),(11,156,8.52),wall)
     box((62,2,8.63),(11.31,156,.25),'b1a699')
     # 低位输灰间两层外立面，出入口侧雨棚和沿墙电缆槽
@@ -690,17 +728,20 @@ def build():
         rail(62+i*5.4,-76,8.77,0,156)
     for n,y in enumerate(rows):
         big=n>=3
-        x,h,a,b=(84,59.65,14.9,11.5) if big else (88,50.77,11.5,8.13)
+        x,h,a,b=(84,57.85,15.1,11.46) if big else (87.38,50.93,11.98,8.18)
         group(f'锅炉 {n+1:02} ｜钢结构、炉体与排气口')
         furnace(x,y,h,a,b,big)
         flash(x,y,a,b,h,big,n)
         process(x,y,h,a,b,big,n)
         group(f'烟道 {n+1:02} ｜除尘与风机')
-        dust(44,y,x-a,big,16)
-        ash(44,y,x-a,big,n)
+        # 各除尘器位置单独交会；北三台并未与南两台共用同一纵轴
+        u,v=[(47.2,67.45),(48,38),(48,10.45),(43.7,-20),(43.7,-51.37)][n]
+        dust(u,v,x-a,big,14.29 if big else 16.5 if n==0 else 14.22)
+        ash(u,v,x-a,big,n)
         for i in S:
             u=x+a-2
             pipe(.42,silver,(u,y+i*4,h-13),(u,y+i*4,18),(112,y+i*4,18))
-        roof(62,y,12,2.68,5,.66,'2084af')
-        for i in S:
-            box((62+i*2.53,y,10.2),(.1,10,3.57),'247f9e')
+        # 原片中台面至除尘器上段是灰色斜接风管，青蓝弧棚只在炉前
+        A=u+(9.61 if big else 8.46)
+        pts=[(xx,v+i*1.83,zz+j*1.52) for xx,zz in [(A-.12,14.1),(A+2.34,14.1),(62.1,10.3),(64.45,10.3)] for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+        mesh(pts,[(k+j,k+(j+1)%4,k+4+(j+1)%4,k+j+4) for k in (0,4,8) for j in range(4)]+[(12,13,14,15)],iron)

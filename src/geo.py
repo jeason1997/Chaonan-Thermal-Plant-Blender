@@ -43,7 +43,7 @@ def atmosphere():
  t.links.new(q.outputs['Incoming'],sun.inputs[0])
  forward=mathnode(t,'MAXIMUM',sun.outputs['Value'],0,-1110,-285)
  beam=mathnode(t,'POWER',forward,2.25,-939,-256)
- gain=mathnode(t,'MULTIPLY',beam,.635,-767,-209)
+ gain=mathnode(t,'MULTIPLY',beam,.798,-767,-209)
  deep=mathnode(t,'MULTIPLY',mathnode(t,'MAXIMUM',mathnode(t,'SUBTRACT',d,530,-1310,419),0,-1111,511),.126,-910,375)
  column=mathnode(t,'ADD',column,deep,-620,912)
  column=mathnode(t,'MULTIPLY',column,mathnode(t,'ADD',gain,1,-773,88),-365,711)
@@ -56,25 +56,30 @@ def atmosphere():
  high=fraction(altitude.outputs[2],9,101,-1035,1146)
  away=fraction(d,1350,1130,-1020,1374)
  relief=mathnode(t,'MULTIPLY',high,away,-788,1231)
- factor=mathnode(t,'SUBTRACT',1,mathnode(t,'MULTIPLY',relief,.461,-598,1301),-408,1301)
+ # 海雾主要积聚在低处。对后撤到塘群背后的逆光山脊，按高出雾层的比例修正有效光程
+ remote=fraction(d,3850,1230,-1020,1649)
+ offset=mathnode(t,'MULTIPLY',remote,.45,-812,1653)
+ strength=mathnode(t,'ADD',offset,.218,-595,1575)
+ factor=mathnode(t,'SUBTRACT',1,mathnode(t,'MULTIPLY',relief,strength,-598,1301),-408,1301)
  column=mathnode(t,'MULTIPLY',column,factor,-219,912)
  f=mathnode(t,'MULTIPLY',column,-.000435,-550,245)
+ f.node.name='空气密度';sun.name='向光'
  e=mathnode(t,'POWER',math.e,f,-380,240)
  k=mathnode(t,'SUBTRACT',1.,e,-210,230)
  k=mathnode(t,'MULTIPLY',k,path.outputs['Is Camera Ray'],-10,225)
  m=node(t,'MixShader',480,180);l=t.links.new
- s=node(t,'Emission',185,0)
+ s=node(t,'Emission',185,0);s.name='空气散射'
  # 逆光时空气中的散射光更强，使山脊、海平线与天空在远端衔接
  weight=mathnode(t,'SUBTRACT',d,510,-667,-543)
  ramp=node(t,'Math',-485,-435,operation='MULTIPLY',use_clamp=True)
  l(weight,ramp.inputs[0]);ramp.inputs[1].default_value=1/4080
  mix=node(t,'Math',-318,-393,operation='MULTIPLY',use_clamp=True)
  mix.inputs[0].default_value=.93;l(forward,mix.inputs[1])
- tc=node(t,'MixRGB',-52,-319);tc.inputs[1].default_value=(.166,.215,.348,1)
+ tc=node(t,'MixRGB',-52,-319);tc.inputs[1].default_value=(.164,.218,.33,1)
  tc.inputs[2].default_value=(.48,.55,.699,1)
  l(mix.outputs[0],tc.inputs[0])
  mist=node(t,'MixRGB',194,-372)
- mist.inputs[1].default_value=(.182,.207,.275,1)
+ mist.inputs[1].default_value=(.182,.218,.294,1)
  l(ramp.outputs[0],mist.inputs[0]);l(tc.outputs[0],mist.inputs[2]);l(mist.outputs[0],s.inputs[0])
  l(k,m.inputs[0]);l(a.outputs[0],m.inputs[1]);l(s.outputs[0],m.inputs[2]);l(m.outputs[0],z.inputs[0])
 def surface(t,socket):
@@ -83,7 +88,7 @@ def surface(t,socket):
 @lru_cache(None)
 def mat(name,hexv,metal=0,rough=.65,weather=.18,scale=.32):
  if name=='近岸海面':
-  metal,rough,hexv=.04,.57,'2e6881'
+  metal,rough,hexv=.047,.45,'31889f'
  m=bpy.data.materials.new(name);m.use_nodes=True
  rgba=color(hexv)
  m.diffuse_color=rgba;m.roughness=rough;m.metallic=metal
@@ -96,12 +101,12 @@ def mat(name,hexv,metal=0,rough=.65,weather=.18,scale=.32):
   p.inputs['Coat IOR'].default_value=1.69
  if name=='向阳鱼塘':
   light=node(t,'Emission',279,318)
-  light.inputs[0].default_value=(2.18,2.37,2.54,1)
+  light.inputs[0].default_value=(3.32,3.66,3.97,1)
   k=node(t,'MixShader',580,264);k.inputs[0].default_value=.85
   l(p.outputs[0],k.inputs[1]);l(light.outputs[0],k.inputs[2]);surface(t,k.outputs[0])
  elif name=='山林 · 远岫':
   # 远处受到大气散射，保留山体低频色彩
-  s=node(t,'Emission',247,247);s.inputs[0].default_value=(.038,.056,.095,1)
+  s=node(t,'Emission',247,247);s.inputs[0].default_value=(.099,.126,.195,1)
   layer=node(t,'MixShader',570,313);layer.inputs[0].default_value=.89
   l(p.outputs[0],layer.inputs[1]);l(s.outputs[0],layer.inputs[2]);surface(t,layer.outputs[0])
  else:surface(t,p.outputs[0])
@@ -200,6 +205,7 @@ def rod(p,q,r,c,n=8):
  vs=[(u*i+v*j)*r for i,j in circle(n)]
  f,s=sides(n);mesh([tuple(p+w) for p in (a,b) for w in vs],f,c,s)
 # 四种树形与四套树冠色。实例只保留位置、冠幅、高度及绕主干的转角。
+lamps=[]
 plants=[[] for i in range(16)]
 def tree(x,y,h,seed=0):
  selector=sin(x*41.137+y*6.97+seed*.863+1)*42725.12

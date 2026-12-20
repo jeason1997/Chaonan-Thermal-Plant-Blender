@@ -135,6 +135,21 @@ def distribute():
                 w*=r(.94,1.35)
             elif not wild:
                 w*=r(.76,1.12)
+            # 69、78 帧可见两处空地。留出不规则林缘，保留灌草和零散枯枝。
+            if -332<x<-184 and -111<y<186:
+                boundary=1+.19*sin(.38*x+.27*y)+.11*cos(.71*x-.31*y)
+                gap=min(((x+244)/12)**2+((y-102)/13)**2,
+                        ((x+289)/17)**2+((y-125)/12)**2)
+                if gap<boundary:
+                    if gap<.69 or h>2.3:continue
+                elif not shrub:
+                    # 西林中部偏黄绿，近路一侧是较暗的常绿乔木。
+                    remap=(j*7+int(abs(x+2*y)))%10
+                    if x<-208 and y<144 and remap<7:
+                        j=(0,2,3,7,2,3,0)[remap]
+                        w*=1.073
+                    elif x>=-208 and remap<6:
+                        j=(1,4,6,7,4,6)[remap]
             groups[j].append((x,y,h,w))
             # 林缘自然更新的低矮灌木，范围限定在西侧杂林内
             if west and x<-195 and h>5 and rng.random()<.75:

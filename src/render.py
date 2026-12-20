@@ -16,7 +16,19 @@ elif 'proof' in args:
  args.remove('proof');sc.render.resolution_percentage=50;sc.cycles.samples=6;sc.cycles.adaptive_min_samples=2
  folder=root/'tmp'
 else:folder=root/'images'
-folder.mkdir(exist_ok=True)
+climate='climate' in args
+if climate:
+ args.remove('climate')
+ sys.dont_write_bytecode=True;sys.path.insert(0,str(root/'src'))
+ import weather_panel as ui
+ folder=folder/'weather'
+ label=args.pop(0).upper() if args else '38'
+ if label.startswith('D'):
+  k=int(label[1:]);index=[0,82,38,58,48,82][k]
+  sc.camera=next(o for o in sc.objects if o.type=='CAMERA' and o.name.startswith(f'D{k} '))
+ else:index=int(label);label=f'{index:02}'
+ args=args or list(ui.STATES)
+folder.mkdir(exist_ok=True,parents=True)
 prefs=bpy.context.preferences.addons['cycles'].preferences
 for tech in ['OPTIX','CUDA','METAL','HIP']:
  try:
@@ -29,7 +41,9 @@ else:sc.cycles.device='CPU'
 sc.render.use_persistent_data=True
 route=sc.camera
 for arg in args or ['0','38','78']:
- if arg.upper().startswith('D'):
+ if climate:
+  ui.apply(sc.objects[ui.NAME],arg);sc.frame_set(cams[index]['frame']);file=f'CN_{label}_{arg}.png'
+ elif arg.upper().startswith('D'):
   k=int(arg[1:])
   sc.camera=next(o for o in sc.objects if o.type=='CAMERA' and o.name.startswith('D%d '%k))
   sc.frame_set(cams[[0,82,38,58,48,82][k]]['frame']);file=f'Detail_{k:02}.png'

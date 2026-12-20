@@ -9,6 +9,8 @@ flight=json.loads((root/'src/flight.json').read_text())
 v=av.open(sys.argv[1])
 s=v.streams.video[0]
 for i in ([int(x) for x in sys.argv[2:]] or [0,9,17,26,31,38,48,53,58,64,69,75,78,79,80,82]):
+ # 默认保留生成贴图所需的采样。显式指定帧号时仍允许重新提取。
+ if len(sys.argv)==2 and i in (78,82) and (out/f'CN_{i:02}.jpg').is_file():continue
  frame=flight[i]['frame']-1
  time=flight[i]['source_s']
  v.seek(int(time/s.time_base),stream=s)

@@ -7,7 +7,7 @@ rows=[
 (82,(1074,26,1794,368),'02   北院白楼与低层泵房','02:43.597'),
 (0,(0,25,1750,700),'03   逆光山脊与农田','00:00.000'),
 (38,(0,86,1080,573),'04   近海林带与海岬','01:16.076')]
-names=['原片','Blender 实景深化']
+names=['原片','Blender 本版校准']
 try:
  caption=ImageFont.truetype('msyh.ttc',20)
  title=ImageFont.truetype('msyhbd.ttc',26)

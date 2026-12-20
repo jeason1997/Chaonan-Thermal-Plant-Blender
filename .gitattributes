@@ -9,3 +9,4 @@
 *.npz binary
 *.zip binary
 *.mp4 binary
+*.cmd text eol=crlf

@@ -34,7 +34,7 @@ selected=[26,58,82]
 if all(path.exists() for i in selected for path in files(i)):
  try:
   font=ImageFont.truetype('msyh.ttc',21)
-  titles=['航拍原片','Blender 实景深化']
+  titles=['航拍原片','Blender 本版校准']
  except OSError:
   font=ImageFont.load_default(size=21)
   titles=['SOURCE','BLENDER']

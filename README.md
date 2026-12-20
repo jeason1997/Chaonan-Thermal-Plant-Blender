@@ -1,8 +1,10 @@
-# 潮南热电厂 · Blender 航拍场景重建
+# 潮南热电厂 · 航拍重建与昼夜模拟
 
 用 Python 在 Blender 里重建广东汕头潮南区一座热电厂及周边园区。运行脚本会生成可编辑的厂房、设备、道路、树木、农田、海岸和远山，以及带曝光变化的连续航拍相机。
 
-**只用这个仓库就能重建三维场景。** 需要先安装 Blender 和 Python 依赖。仓库收录程序、机位解算、原始材质与两张纹理采样图。构建过程在本机完成，无需下载预制场景，也无需完整航拍视频。
+**本版新增可调时间、天气和夜间照明。** 打开 [调节时间与天气](调节时间与天气.md) 查看操作和导出方法。生成预览图后，在本地打开 [时间与天气](时间与天气.html)。
+
+**只用这个项目文件夹就能重建三维场景。** Windows 官方版 Blender 已带 Python，脚本会准备其余依赖。仓库收录程序、机位解算、原始材质与两张纹理采样图。构建过程在本机完成，无需下载预制场景，也无需完整航拍视频。
 
 | 航拍参考帧 · 筒口与料棚 | 航拍参考帧 · 北院与输煤廊桥 |
 |---|---|
@@ -12,21 +14,36 @@
 
 ## 在新电脑上构建
 
-在 Windows 上使用 Git、PowerShell、**Blender 5.2.5 LTS** 和 **64 位 Python 3.13** 测试。请先安装这几个工具，再运行下列命令。Python 虚拟环境只建在项目目录内。
+Windows 64 位电脑安装 Git 和 **Blender 5.2.5 LTS 官方版**。首次运行需要联网下载 NumPy、Pillow 和 SciPy。拉取后双击 **一键生成.cmd**，或在 PowerShell 中运行以下命令。
 
 ```powershell
 git clone https://github.com/jeason1997/Chaonan-Thermal-Plant-Blender.git
 Set-Location Chaonan-Thermal-Plant-Blender
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\rebuild.ps1 -Task build
+.\一键生成.cmd
 ```
 
-首次构建会自动运行 `src/recover.py`，在 `surface/onsite.npz` 中生成材质数据，再用 Blender 后台模式构建并重新打开工程自检。成功后可直接打开根目录的 **潮南热电厂.blend**，27 张图像已经内嵌。
+生成的 **潮南热电厂.blend** 位于项目根目录。它已经包含 30 张内嵌图像、4,903 帧相机动画、昼夜循环、12 组环境预设以及可独立调节的楼窗、村巷和道路灯光。第一次打开时选择 **00 · 时间与天气**，在物体的自定义属性里调节。预设面板的用法见下文。
 
-- 脚本会查找 Blender 5.2 的常用安装位置和系统命令路径。也可通过 `-Blender` 指定可执行文件。Python 优先使用项目的 `.venv`，也可用 `-Python` 指定解释器。
-- 修改纹理采样或道路生成逻辑后，运行 `.\rebuild.ps1 -Task build -Rebake`。重建前会将同名工程备份至 `tmp`。为保留手动建模的改动，请另存工程或只使用 `-Task render`。
-- 完整交付包如果已经有 `surface/onsite.npz`，可直接使用 Blender 和 PowerShell 重建。Git 仓库不含这个可再生缓存。
+- 一键入口对应 `rebuild.ps1 -Task build -Setup -Rebake`。它使用 Blender 自带的 Python 3.13，在仓库内的 `tmp/scene-venv` 创建隔离环境，按 `requirements.txt` 安装固定版本，再从两张采样图生成纹理。无需更改系统或 Blender 的 Python 环境。重复构建会先备份同名工程至 `tmp`。
+- Blender 安装在其他位置时，可设置 `BLENDER` 环境变量，或调用 `.\rebuild.ps1 -Blender $exe -Task build -Setup -Rebake`，其中 `$exe` 是本机的 Blender 可执行文件路径。
+- 需要离线生成时，先准备已安装 `requirements.txt` 的 64 位 Python 3.13，然后运行 `.\rebuild.ps1 -Task build -Python $py -Rebake`，其中 `$py` 为该解释器路径。已有同版本的 `surface/onsite.npz` 时，`-Task build` 会复用缓存。升级源码后请重新生成。
+- **需要同时导出全部成图时**，可从新检出的目录直接运行下方命令。它会重建工程、自检、渲染 21 张常规图、24 张环境图和 6 张补充日夜图，再生成预览。全部使用正式画质，耗时取决于硬件。只需可编辑场景时，运行一键入口即可。
+
+```powershell
+.\rebuild.ps1 -Task full
+```
+
+## 调整天气和时刻
+
+在渲染视图中选择 **00 · 时间与天气**，从物体的自定义属性修改时刻、昼夜循环、云量、雾量、雨量、路面湿度、夜灯总亮度、园区窗光、村镇灯光和外围道路照明。需要预设时，在 Blender 文本编辑器中运行内嵌的 **潮南 · 天气面板.py**，再到三维视图按 N 选择“潮南”。操作面板与插件安装二选一。手动调节不需要运行脚本。
+
+```powershell
+.\rebuild.ps1 -Task weather -View 38
+.\rebuild.ps1 -Task weather -View 58
+.\tmp\scene-venv\Scripts\python.exe -B src/weather_review.py
+```
+
+环境图写入 `images/weather/`。两组机位生成完毕即可打开离线预览和总览图。原片只展示日间光照，夜间与天气为模拟效果。两套补充视角生成后，还可用 [夜景对照](夜景对照.html) 比较中景楼房与远村照明。缺少旧版图片时自动切换到日光与夜景对比。
 
 ## 查看渲染效果
 
@@ -36,7 +53,7 @@ python -m venv .venv
 
 # 生成 16 个航拍角度和 5 个补充视角
 .\rebuild.ps1 -Task render
-.\.venv\Scripts\python.exe -B src/review.py
+.\tmp\scene-venv\Scripts\python.exe -B src/review.py
 
 # 只检查已有工程
 .\rebuild.ps1 -Task check
@@ -60,6 +77,7 @@ python -m venv .venv
 
 | 代码 | 用途 |
 |---|---|
+| `weather.py`、`nightshift.py`、`interiors.py`、`townlight.py`、`weather_panel.py`、`weather_review.py`、`night_compare.py` | 时间和天气驱动、灯光、可选面板和预览图 |
 | `build.py`、`verify.py`、`render.py` | 批量生成、网格和资源自检、后台渲染 |
 | `recover.py`、`traffic.py`、`wear.py` | 展开采样图，计算板面风化、磨损和车辆轨迹 |
 | `geo.py`、`corners.py`、`finishes.py`、`lens.py`、`optics.py` | 几何工具、材质、空气透视、光照、相机与合成 |
@@ -72,7 +90,7 @@ python -m venv .venv
 场景构建和渲染只需要上面的基础依赖。若持有原视频 `BV1PLw3zfEMx.mp4`，可将文件置于仓库外并按实际位置修改下列视频参数。安装 PyAV 后运行以下命令生成完整的原片对照。需先渲染 21 张正式图。
 
 ```powershell
-$py = ".\.venv\Scripts\python.exe"
+$py = ".\tmp\scene-venv\Scripts\python.exe"
 $video = "..\BV1PLw3zfEMx.mp4"
 & $py -m pip install av
 & $py -B src/reference.py $video

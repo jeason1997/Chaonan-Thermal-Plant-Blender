@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>潮南热电厂 · 实景深化影像对照</title>
+<title>潮南热电厂 · 本版校准影像对照</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--fg:#eef3f8;--muted:#a2b1bf;--accent:#a2ded3;--line:#303b46}
@@ -68,11 +68,11 @@ body:has(dialog[open]){overflow:hidden}
 code{display:inline-block;color:var(--accent);padding:4px 10px;background:#1d2630;border-radius:4px}
 </style>
 <main>
-<header><div class="row"><h1>潮南热电厂</h1><p>汕头中圣科营热电有限公司</p></div><small>BLENDER　/　CYCLES　 ·　 实景深化</small></header>
+<header><div class="row"><h1>潮南热电厂</h1><p>汕头中圣科营热电有限公司</p></div><small><a href="时间与天气.html" style="color:var(--accent)">时间与天气 ↗</a></small></header>
 <div id="notice" hidden></div>
 <section>
 <div class="row"><time id="clock"></time><h2 id="shot"></h2></div>
-<div class="row" id="pairs"><button>原片 · 实景深化</button><button>上版 · 实景深化</button><button>原片 · 上版</button></div>
+<div class="row" id="pairs"><button>原片 · 本版校准</button><button>上版 · 本版校准</button><button>原片 · 上版</button></div>
 </section>
 <div id="plates"></div>
 <aside>
@@ -86,16 +86,16 @@ code{display:inline-block;color:var(--accent);padding:4px 10px;background:#1d263
 </main>
 <dialog id="viewer" aria-label="全屏对比">
 <div class="bar">
-<div id="versions" class="row"><button>原片</button><button>上版</button><button>实景深化</button></div>
+<div id="versions" class="row"><button>原片</button><button>上版</button><button>本版校准</button></div>
 <span id="detailTitle"></span>
 <div class="row"><button id="less" aria-label="缩小">−</button><span id="scale"></span><button id="more" aria-label="放大">＋</button><button id="reset">适应</button><button id="close">关闭</button></div>
 </div>
-<div id="stage"><img draggable="false" alt="原片"><img draggable="false" alt="上版"><img draggable="false" alt="实景深化"></div>
+<div id="stage"><img draggable="false" alt="原片"><img draggable="false" alt="上版"><img draggable="false" alt="本版校准"></div>
 </dialog>
 <script>
 const shots=[[0,'开场 · 厂区全貌'],[9,'掠过锅炉与田野'],[17,'南侧储罐与处理池'],[26,'锅炉与烟气管道'],[31,'南向海堤和水厂'],[38,'海岸与输电塔'],[48,'五座锅炉'],[53,'转向北部工业园'],[58,'向北看行政院'],[64,'西北田野和村落'],[69,'三跨料棚'],[75,'接近烟囱'],[78,'云纹与检修平台'],[79,'转向筒口'],[80,'俯瞰筒口'],[82,'输煤廊桥']];
 const el=id=>document.getElementById(id),nav=document.querySelector('nav'),dlg=el('viewer'),stage=el('stage')
-const pairings=[[0,2],[1,2],[0,1]],names=['原片','上版','实景深化']
+const pairings=[[0,2],[1,2],[0,1]],names=['原片','上版','本版校准']
 let sel=0,pair=0,active=2,z=1,x=0,y=0,drag
 const pad=n=>('0'+n).slice(-2),sec=i=>Math.round(((i==82?4902:i*60)+(i>=60?1:0))*1001/30)/1000, stamp=i=>pad(Math.floor(sec(i)/60))+':'+pad(Math.floor(sec(i)%60))
 function src(v,j=sel){return ['review/ref/','review/v1/','images/'][v]+'CN_'+pad(shots[j][0])+(v===2?'.png':'.jpg')}
@@ -221,7 +221,9 @@ document.addEventListener('keydown',e=>{
 const focusViews=[
  ['重车转弯',82,949,451,610],['白楼和泵房',82,1416,251,770],['远山与鱼塘',0,577,255,1070],
  ['林缘',78,597,346,968],['村镇与农田',69,819,331,1020],['海岸线',38,566,267,1104],
- ['板面漆层',82,371,639,756],['烟道',26,905,836,835],['烟囱风化',78,1271,527,506]
+ ['板面漆层',82,371,639,756],['烟道',26,905,836,835],['烟囱风化',78,1271,527,506],
+ ['中控室与回折管',38,862,839,443],['北区双罐',48,796,612,427],['行政院与球场',82,421,211,717],
+ ['北排厂房',58,1130,494,936],['压型板反光',58,307,926,563],['廊桥变坡',82,1141,540,1008]
 ]
 for(const [label,n,cx,cy,span] of focusViews){
  const button=document.createElement('button')

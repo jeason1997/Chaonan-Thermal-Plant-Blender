@@ -296,20 +296,28 @@ def pylon(x,y,H):
             rod(end,(end[0],end[1],H*frac-2),.15,glass,5)
 
 
+def inside_bend(y):
+    # 北段厂区扩至东侧，防护林随堤内道路外移。
+    return (59*max(0,min(1,(y-182)/125,(1050-y)/246))
+            +201*max(0,min(1,(y-733)/235,(1710-y)/316)))
+
+
 def coastal():
     group('海堤 · 潮滩与海面')
-    # 海岸线向北略微偏西
-    def stripe(a,b,z,c):
-        mesh([(a+720,-5400,z),(b+720,-5400,z),(b-720,5400,z),(a-720,5400,z)],[(0,1,2,3)],c)
-    stripe(-14500,850,-.36,mat('郊野','655f48',weather=.55,scale=.027))
-    stripe(760,836,-.1,'797778')
-    stripe(809,816,.05,steel)
+    # 31、38、48 秒的海陆交界按海平面反投影。南端过岬角后转缓。
+    def shore(y):
+        return 1374+.442*max(-415,min(y,1690))+.26*max(-1390,min(0,y+415))
+    for a,b,z,c in ((-15000,-71,-.36,mat('郊野','655f48',weather=.55,scale=.027)),
+                    (-156,-83,-.1,'797778'),(-125,-118,.05,steel)):
+        for y in (-5400,-1805,-415,1690):
+            t={-5400:-1805,-1805:-415,-415:1690,1690:5400}[y]
+            mesh([(shore(v)+q,v,z) for v,q in ((y,a),(y,b),(t,b),(t,a))],[(0,1,2,3)],c)
     beach=mat('潮滩','b7a48d',weather=.51,scale=.036)
     # 潮汐线和碎浪
     for j in range(-540,540):
         y=j*10
         def edge(t,d,z):
-            return (916+15*sin(t/136)+4*sin(t/56)+1.2*cos(t*.13)+.7*sin(.89*t)-t*.133+d,t,z)
+            return (shore(t)+15*sin(t/136)+4*sin(t/56)+1.2*cos(t*.13)+.7*sin(.89*t)+d,t,z)
         for a,b,z,c in [(-100,0,-.28,beach),(-16,1,-.24,'97887a'),(-.8,2,-.21,'d5d2bf'),(3,21,-.58,'596d6a')]:
             mesh([edge(y,a,z),edge(y,b,z),edge(y+10,b,z),edge(y+10,a,z)],[(0,1,2,3)],c)
         if j%3!=1:
@@ -317,13 +325,13 @@ def coastal():
             mesh([edge(y,n,-.31),edge(y,n+2,-.31),edge(y+10,n+1,-.31)],[(0,1,2)],'b7bcc0')
     for j in range(-360,360):
         y=j*8
-        x=804-.133*y
+        x=shore(y)-123
         wood(x+11*sin(j*2.77),y,5+3*cos(j))
         if j%7==2:slab(x+20,y,7,12,3,steel,3.5)
     slab(7400,0,15000,30000,-.65,mat('近岸海面','446475',rough=.4,weather=.17,scale=.08))
     for _ in range(280):
         y=r(-3500,3500)
-        slab(r(930,1013)-y*.133,y,3,r(8,70),-.48,'a9b8b8')
+        slab(shore(y)+r(14,97),y,3,r(8,70),-.48,'a9b8b8')
     group('海湾远岬')
     for k in range(2):
         vs=[];fs=[]
@@ -337,48 +345,56 @@ def coastal():
                 fs.extend([(j-3,j-2,j+1,j),(j-2,j-1,j+2,j+1)])
         mesh(vs,fs,mat('山林 · 远岫','485047',weather=.31,scale=.035),smooth=True)
     group('沿海输电走廊')
-    for a,H,shift in ((478,61,-69),(592,102,92),(727,81,143)):
-        for k in range(-10,11):
-            y=257*k+shift
-            x=a-.057*y
+    # 以能够跨帧对应的塔尖为锚点，外段只延伸同一走廊。
+    def line(points):
+        for i,(x,y,H) in enumerate(points):
             pylon(x,y,H)
-            if k==10:continue
+            if not i:continue
+            u,v,Z=points[i-1]
             for f in (.69,.81,.93):
                 for s in (-1,1):
-                    p=None
                     for j in range(9):
                         t=j/8
-                        m=(x+s*H*.1-.057*t*257,y+s*H*.105+t*257,H*f-2-25*t*(1-t))
-                        if p:rod(p,m,.035,'47494a',4)
+                        h=Z+(H-Z)*t
+                        m=(u+(x-u)*t+s*h*.1,v+(y-v)*t+s*h*.105,h*f-2-25*t*(1-t))
+                        if j:rod(p,m,.04,'47494a',4)
                         p=m
+    line([(643,-1817,63),(665,-1472,66),(670,-1124,67),(651,-754,65),
+          (662,-379,62),(643,-136,73),(682,126,64),(695,298,73),(684,568,73),
+          (690,849,73),(685,1112,73),(699,1398,73),(721,1676,73),(732,1991,73)])
+    line([(703,-1752,78),(741,-1430,77),(764,-1061,74),(772,-731,67),
+          (763,-478,63),(712,-192,73)])
+    line([(802,-138,84),(865,28,109),
+          (830,480,109),(862,873,110),(911,1240,107),(946,1646,106),(972,2018,103)])
+    line([(724,-1698,87),(795,-1265,92),(893,-786,99),(881,-310,133)])
     group('海岸防护林')
 
     # 东部林冠从路边灌丛逐渐过渡到常绿乔木，再向滨海盐滩降低
     for j in range(-128,129):
         y=j*23
-        a=401+12*sin(.032*y)+4*sin(y*.12)
-        b=766-.133*y
+        a=401+inside_bend(y)+12*sin(.032*y)+4*sin(y*.12)
+        b=shore(y)-168
         for _ in range(9):
             u=r(-11,18)
             wood(a+u,y+r(0,23),r(4,19)*(1-.42*cos(.04*y)**4))
         for i in range(0,int(b-a),21):
             x=a+i
             h=8+2.1*sin(.032*x+.018*y)+1.3*sin(.094*y)
-            for _ in range(5 if abs(j)<42 else 2):
+            for _ in range((5 if x<766 else 2) if abs(j)<42 else 1):
                 X=x+r(0,21)
                 wood(X,y+r(0,23),h+r(1,10))
-    crown_belt()
+    crown_belt(shore)
 
 
-def crown_belt():
+def crown_belt(shore):
     rnd=Random(2605)
     under=mat('沿海小叶林 · 林冠','34412a',weather=.93,rough=.9,scale=.98)
     # 非均匀网格，起伏连贯，保留林间检修通道
     v=[];f=[]
     for j in range(1141):
         y=j*5-2850
-        a=393+10*sin(.032*y)+5*cos(y*.094)
-        b=max(a+12,761-.133*y+8*cos(y*.038))
+        a=393+inside_bend(y)+10*sin(.032*y)+5*cos(y*.094)
+        b=max(a+12,shore(y)-168+8*cos(y*.038))
         for i in range(83):
             t=i/82
             X=a+(b-a)*t+rnd.uniform(-1,1)
@@ -392,30 +408,36 @@ def crown_belt():
             if i and j:f.append((idx-84,idx-83,idx,idx-1))
     mesh(v,f,under,smooth=True)
     for k in range(1910):
-        x=rnd.uniform(400,723)
+        x=rnd.uniform(400,1100)
         y=rnd.uniform(-656,656)
-        if abs(y-.07*x+24+6*sin(x*.066))>5 and x<750-y*.133:
+        if abs(y-.07*x+24+6*sin(x*.066))>5 and 400+inside_bend(y)<x<shore(y)-170:
             for j in range(2):
                 wood(x+rnd.uniform(-8,8),y+rnd.uniform(-6,6),rnd.uniform(9,17))
     # 防护林内侧的检修路与护栏
-    road(388,0,9,3950)
+    road(388,-876,9,2198)
     for k in range(-132,132):
         y=k*16
-        for x in [383,393]:
+        for x in ([383,393] if y<222 else []):
             slab(x,y,.28,.28,1.16,steel,1.32)
             slab(x,y,.17,16,.9,'83807b',.33)
-        x=800-y*.133
+        x=shore(y)-130
+        t=shore(y+16)-130
         slab(x,y,6,1.42,5,'a09a91',5.45)
-        box((x-1.065,y+8,5.2),(13,16.3,1.4),'787574',.132)
-        rod((x+6,y,6.36),(x+3.872,y+16,6.36),.26,ivory)
+        mesh([(X+q,Y,z) for z in (4.6,5.8) for X,Y in ((x,y),(t,y+16)) for q in (-6,6)],
+             [(0,2,3,1),(4,5,7,6),(0,1,5,4),(2,6,7,3),(0,4,6,2),(1,3,7,5)],'787574')
+        rod((x+6,y,6.1),(t+6,y+16,6.1),.26,ivory)
     # 对岸岬角低矮建筑及斑驳岸线
     for i in range(42):
         y=rnd.uniform(1070,1398)
-        slab(2810+.25*y,y,24,16,rnd.uniform(5,17),'bab5ae',18)
+        x=2810+.25*y
+        h=rnd.uniform(5,17)
+        slab(x,y,24,16,h,'bab5ae',18)
+        dwelling(x,y,24,16,h,levels=max(1,round(h/3.75)),
+                 style='天际线',sides=(2,3),light=i%9==3)
     cyl((3088,1169,41),3.1,82,'bebeb8',12,1.2)
     for k in range(95):
         y=rnd.uniform(-1180,1280)
-        x=898-y*.133
+        x=shore(y)-18
         box((x,y,-.106),(rnd.uniform(.8,3),rnd.uniform(8,51),.07),'e5e2d9',.13)
 
 
@@ -563,6 +585,125 @@ def park_block(x,y,w,d,n,style,roof=None):
             rod((x-8,Y-4,h+1.4),(x+6,Y-4,h+1.4),.5,steel)
 
 
+
+# 窗玻璃与窗套分开。每个窗洞有自己的顶点，夜景可逐个房间采样。
+# 所有新增细节只取决于地块坐标，绝不推进原有村落和林地的随机序列。
+def dwelling(x,y,w,d,h,*,angle=0,levels=1,style='民宅',
+             tones=(),sides=(0,1,2,3),light=False):
+    a,b=w*.5,d*.5
+    c,s=cos(angle),sin(angle)
+    key=round(41.3*x+197.5*y)
+    dist=hypot(x,y)
+    near=dist<1000
+    country=style=='农舍'
+    small=style=='民宅'
+    tower=style=='住宅'
+    far=style=='天际线'
+    step=h/levels
+    def pt(u,v,z):
+        return (x+c*u-s*v,y+s*u+c*v,z)
+    # 沿街灯依附低层门楣或外墙，候选点统一在最后剔除相邻楼体的遮挡。
+    homes.append((x,y,a,b,c,s))
+    if light:
+        sign=-1 if y*c-x*s>0 else 1
+        u=(.62 if key%2 else -.62)*a
+        alley.append(pt(u,sign*(b+.58),min(h-.17,3.32+(key%7)*.16)))
+    batches={}
+    def panel(q,colour):
+        vs,fs=batches.setdefault(colour,([],[]))
+        i=len(vs)
+        vs.extend(q)
+        fs.append((i,i+1,i+2,i+3))
+    for side in sides:
+        sign=1 if side<2 else -1
+        span=b if side%2 else a
+        def loc(u,z,out=.055):
+            if side%2:return pt(sign*(a+out),sign*u,z)
+            return pt(-sign*u,sign*(b+out),z)
+        if small:cols=3
+        elif country:cols=max(1,round(2*span/4.1))
+        elif far:cols=3 if dist>3300 else 4
+        elif tower:cols=max(3,round(span*.44))
+        else:cols=max(3,round(span*.38))
+        pitch=2*span/cols
+        base=tones[side] if tones else (key+side*3)%len(house_panes)
+        # 正对镜头的中近景用凸窗楣及窄侧边，远景只保留独立窗洞。
+        n=loc(0,0)
+        reveal=near and ((n[0]-x)*x+(n[1]-y)*y<0)
+        for j in range(levels):
+            bottom=step*j+min(.98,step*.26)
+            top=min(h-.36,bottom+min(1.87,step*.53))
+            for k in range(cols):
+                centre=(k+.5-cols*.5)*pitch
+                half=min(1.72,pitch*(.285 if small else .254+.036*(key%3)))
+                if country:half=min(half,1.03)
+                # 避开天际线楼体的居中管井
+                if far and h>15 and cols%2:
+                    if k==cols//2:continue
+                    half=min(half,1.47)
+                if far and h>15 and cols==4:half=min(half,1.05 if not side%2 else 1.68)
+                left=centre-half
+                right=centre+half
+                tint=(key+17*k+23*j+side*47+7*j*k)%13
+                glass_id=(base+tint)%len(house_panes) if tint<4 else base
+                p=loc(left,bottom);q=loc(right,bottom)
+                r0=loc(right,top);t=loc(left,top)
+                panel([p,q,r0,t],house_panes[glass_id])
+                if reveal:
+                    panel([t,r0,loc(right,top+.07,.22),loc(left,top+.07,.22)],'77736e')
+                    panel([loc(left,bottom-.1,.24),loc(right,bottom-.1,.24),q,p],'ada8a1')
+                    if country and half>.67:
+                        panel([loc(centre-.044,bottom,.086),loc(centre+.044,bottom,.086),
+                               loc(centre+.044,top,.086),loc(centre-.044,top,.086)],'a8a59e')
+                    if country or dist<750:
+                        panel([p,t,loc(left-.08,top+.07,.22),loc(left-.08,bottom-.1,.24)],'827a71')
+                        panel([q,loc(right+.08,bottom-.1,.24),loc(right+.08,top+.07,.22),r0],'8b847b')
+            if near and not country and j and side==1 and key%4==0:
+                panel([loc(-span,step*j),loc(span,step*j),
+                       loc(span,step*j+.17,.19),loc(-span,step*j+.17,.19)],'bdb5aa')
+        if country and reveal:
+            # 短挑檐下的滴水线和上口阴影。
+            panel([loc(-span,h-.21),loc(span,h-.21),
+                   loc(span,h-.17,.31),loc(-span,h-.17,.31)],'605c58')
+            panel([loc(-span,h-.17,.31),loc(span,h-.17,.31),
+                   loc(span,h-.03,.31),loc(-span,h-.03,.31)],'aca49b')
+        if (small and near) or style=='街屋':
+            # 保留既有平顶，细女儿墙只在近景做内外两片与压顶。
+            z=h+(.36 if small else .41)
+            u=loc(-span,z+.21,0);v=loc(span,z+.21,0)
+            p=loc(-span+.24,z+.21,-.24);q=loc(span-.24,z+.21,-.24)
+            panel([loc(-span,z,0),loc(span,z,0),v,u],'b4aea3')
+            panel([u,v,q,p],'d0c8bc')
+            if near:
+                panel([p,q,loc(span-.24,z,-.24),loc(-span+.24,z,-.24)],'8e857c')
+    for colour,(vs,fs) in batches.items():mesh(vs,fs,colour)
+
+
+def lane_markers():
+    import geo
+    # 按每格 64 米筛除楼内及相距不足 22 米的灯点，亮度由夜景模块决定。
+    lots={}
+    for x,y,a,b,c,s in homes:
+        i,j=int(x//64),int(y//64)
+        lots.setdefault((i,j),[]).append((x,y,a,b,c,s))
+    chosen=[]
+    for x,y,z in alley:
+        i,j=int(x//64),int(y//64)
+        occupied=False
+        for u in (i-1,i,i+1):
+            for v in (j-1,j,j+1):
+                for X,Y,a,b,c,s in lots.get((u,v),()):
+                    if (abs((x-X)*c+(y-Y)*s)<a+.25 and
+                        abs((y-Y)*c-(x-X)*s)<b+.25):
+                        occupied=True
+                        break
+        if occupied or any((x-X)**2+(y-Y)**2<22**2 for X,Y in chosen):continue
+        chosen.append((x,y))
+        geo.lamps.append(('村巷',x,y,z))
+    homes.clear()
+    alley.clear()
+
+
 def town():
 
     rng.seed(5081)
@@ -570,8 +711,13 @@ def town():
     road(-174,-201,14,806)
     road(85,-121,494,16)
     road(-287,212,1260,16)
-    road(-30,710,21,982)
-    road(356,-125,29,2100)
+    road(-30,376,21,314)
+    # 西侧干道在远端向西让位于第二排厂办。
+    box((-46,596,-.125),(21,135,.1),'777573',.25)
+    road(-62,885,21,444)
+    road(356,-476,29,1398)
+    box((395,269,-.126),(24,148,.1),'777573',-.635)
+    road(434,576,26,490)
     road(85,-423,490,21)
     for x in (-163,338,375):
         for y in range(-431,206,8):
@@ -581,70 +727,73 @@ def town():
         cyl((x,204,5),.13,10,'a8a6a1',6)
         slab(x,205,.38,2.4,10,steel,.25)
     group('印染园区 · 北区厂房')
-    slab(150,670,359,900,-.23,'a6a09a')
-
-    for spec in [(104,247,82,33,6,0,'bfb8b1'),(25,331,56,51,6,1,'44444b'),
-            (102,385,88,213,7,2,'434750'),(214,325,105,72,8,3,'b5b0aa'),
-            (287,263,64,39,5,4,'49494d'),(21,419,53,97,4,3),
-            (200,427,81,102,6,2),(287,413,65,70,7,3),(229,510,124,45,8,4)]:
-        park_block(*spec)
-    for x in (161,188,216):
-        grove(x,237,11,20,6,1,3)
-    # 堆场由 groundwork 生成，沿用原有的园区随机序列
-    for i in range(80):
-        for _ in range(5):rng.random()
-        rng.randrange(3)
-    for y in (294,298):
-        rod((-23,y,5.5),(61,y,5.5),.5,'629285')
-        for i in range(-19,60,9):slab(i,y,.52,.52,5.45,steel,5.5)
+    slab(193,670,452,900,-.23,'a6a09a')
+    from parktrim import surveyed_north
+    surveyed_north()
+    # 跳过旧北厂房序列消耗的随机数，保留原有南区和村落布局。
+    rng.getrandbits(32*5779)
+    for y in (306,308):
+        rod((-18,y,5.5),(97,y,5.5),.5,'629285')
+        for i in range(-18,98,9):slab(i,y,.52,.52,5.45,steel,5.5)
     group('南区 · 综合厂房')
     for spec in [(-104,-466,42,47,7,4),(-48,-484,32,61,6,3),(31,-491,63,66,6,3),
                  (156,-483,127,79,5,3),(261,-473,57,55,4,2),(311,-468,20,38,4,4)]:
         park_block(*spec)
-    for s in (1,-1):
-        group('印染园区 · '+('北' if s>0 else '南')+'区楼群')
-        for j in range(6):
-            x=-130 if s<0 else -10
-            y=(592 if s>0 else 581)*s+j*104*s
-            while x<273:
-                w=min(317-x,r(38,104))
-                park_block(x+w/2,y+r(-7,7),w,r(42,72),rng.randint(3,9),pick([1,2,3,4]))
-                x+=w+r(9,22)
+    rng.getrandbits(32*8097)
+    group('印染园区 · 南区楼群')
+    for j in range(6):
+        x=-130
+        y=-581-j*104
+        while x<273:
+            w=min(317-x,r(38,104))
+            park_block(x+w/2,y+r(-7,7),w,r(42,72),rng.randint(3,9),pick([1,2,3,4]))
+            x+=w+r(9,22)
     for x in (-31,50):park_block(x,-1270,64,43,22,5)
     for j,x in enumerate((127,172,213)):park_block(x,-1300+17*j,34,48,14+j%2,4)
-    park_block(44,1247,65,38,10,1)
-    park_block(167,1192,144,55,6,2)
+    rng.getrandbits(32*1493)
     group('外围园区 · 街巷绿化')
-    for sign in (-1,1):
-        y0=sign*(476 if sign<0 else 599)
-        for i in range(6):
-            y=y0+sign*(104*i-51)
-            road(89 if sign<0 else 158,y,485 if sign<0 else 355,8)
-            for j in range(22):
-                wood(r(-135 if sign<0 else -12,325),y+5,r(5,11))
-    road(331,-225,12,2160)
+    for i in range(6):
+        y=-425-104*i
+        road(89,y,485,8)
+        for j in range(22):
+            wood(r(-135,325),y+5,r(5,11))
+    rng.getrandbits(32*690)
+    road(331,-541,12,1528)
     road(-175,-919,14,604)
     for y in range(-1180,-593,13):
         wood(-185,y,r(7,15))
-    for x in (-11,55,154,322):
-        for y in range(230,550,13):
-            if x==47 and y>280:continue
-            wood(x,y,r(5,10))
+    saved=rng.getstate()
+    for x,y0,y1 in ((-10,233,300),(21,326,462),(233,345,488),(415,350,530)):
+        for y in range(y0,y1,11):wood(x,y,r(4,9))
     for x in range(0,324,9):
-        wood(x,225,r(4,8))
-    for x in range(-530,-39,22):
-        wood(x,223,r(3,8))
-    for y in range(230,1040,18):
-        wood(-42,y,r(4,10))
-    slab(21,260,59,61,-.16,'776454')
-    grove(-6,232,55,6,21,2,5)
-    road(155,407,6,257)
-    road(229,371,141,7)
-    for y in range(244,530,55):
-        for x in (155,326):
-            cyl((x,y,7),.17,14,steel,6)
-            slab(x,y,5,.22,14,steel,.3)
-
+        if not 75<x<181:wood(x,225,r(4,8))
+    for x in range(-530,-39,22):wood(x,223,r(3,8))
+    for y in range(230,535,18):wood(-42,y,r(4,10))
+    road(222,429,12,204)
+    road(100,412,7,222)
+    road(13,385,10,152)
+    road(119,314,213,7)
+    road(326,320,198,8)
+    road(246,528,280,8)
+    road(248,616,302,7)
+    # 58、64 秒的南墙一侧是低矮的绿篱，向西转为输送管边的散树。
+    for j in range(258):
+        x=r(1,299)
+        if 74<x<91 or 160<x<179:continue
+        wood(x,r(220.7,224.7),r(1.4,4.5))
+    for u,v,n in ((8,300,13),(61,300,9),(202,228,13),(265,228,12),(282,237,16),(15,462,13)):
+        grove(u-6,v-4,12,8,n,3.1,8.4)
+    for j in range(81):
+        y=r(230,542)
+        wood(-47+r(-1.7,2.3),y,r(1.15,3.4))
+    # 西边小厂房与输送廊，保留两楼之间能见的水泥地。
+    for y in range(507,578,12):
+        for x in (-19,-18):
+            slab(x,y,.48,.48,6.6,'a2a39c',6.77)
+            rod((x,y,6.6),(x,y+12,6.6),.35,'658e88')
+        slab(-18.5,y,3,.48,6.46,steel,.35)
+    rng.setstate(saved)
+    rng.getrandbits(32*828)
     distant_wards()
     group('村镇')
     def village(X,Y,n,m,angle):
@@ -666,24 +815,21 @@ def town():
                 def pos(l,t,z):return (x+l*cx-t*sy,y+l*sy+t*cx,z)
                 box(pos(0,0,h/2-.18),(2*a,2*b,h+.36),c,angle)
                 box(pos(0,0,h+.15),(2*a+.6,2*b+.6,.42),pick(('987464','877b76','b8b4ac','726962')),angle)
-                if r(0,1)<.67:box(pos(1,-2,h+1.6),(a,b,3),c,angle)
+                if r(0,1)<.67:
+                    box(pos(1,-2,h+1.6),(a,b,3),c,angle)
+                    if hypot(x,y)<1350:
+                        # 楼梯间压顶及背阴的通气格栅，格栅不发光。
+                        mesh([pos(1+u,-2+v,h+3.12) for u,v in
+                              ((-a*.51,-b*.51),(a*.51,-b*.51),(a*.51,b*.51),(-a*.51,b*.51))],
+                             [(0,1,2,3)],'827974')
+                        mesh([pos(1+a*.5+.04,-2+u,h+z) for u,z in
+                              ((-.85,1.63),(.85,1.63),(.85,2.34),(-.85,2.34))],
+                             [(0,1,2,3)],'555354')
                 if i%3==0:cyl(pos(-a*.6,b*.5,h+1.4),1.2,2.4,steel,8)
-                for side in range(4):
-                    s=1 if side<2 else -1
-                    L=(a if side%2==0 else b)
-                    def loc(p,z):
-                        if side%2:return pos(s*(a+.054),s*p,z)
-                        return pos(-s*p,s*(b+.054),z)
-                    vs=[];fs=[]
-                    for floor in range(floors):
-                        z=2.79+floor*3.37
-                        for k in (-1,0,1):
-                            mid=k*L*.59
-                            dx=.19*L
-                            idx=len(vs)
-                            vs.extend([loc(mid-dx,z-1.75),loc(mid+dx,z-1.75),loc(mid+dx,z),loc(mid-dx,z)])
-                            fs.append(tuple(range(idx,idx+4)))
-                    mesh(vs,fs,pick(panes))
+                # 原来四面各取一次防晒窗颜色，保留同样的随机采样次数。
+                tones=[pick(range(4)) for _ in range(4)]
+                dwelling(x,y,2*a,2*b,h,angle=angle,levels=floors,tones=tones,
+                         light=(i+3*j+int(X))%6==0)
                 if X>-1420 and (i*j)%5<2:
                     # 自建房一层遮阳棚及屋顶防雨棚
                     box(pos(a+.91,0,3.13),(2.08,b*1.44,.22),'6b7877' if i%3 else 'a47957',angle)
@@ -706,24 +852,24 @@ def town():
     road(-605,371,7,282)
     for x in range(-696,-169,50):
         slab(x,216,.27,.27,8,steel,8.3)
-    for y in range(220,845,25):
+    for y in range(220,520,25):
         slab(-41,y,.28,.28,10,steel,10.25)
         for z in (8,9,10):
             slab(-41,y,3.8,.2,z,steel,.22)
         for k in (-1,1):
             rod((-41+k*1.6,y,9.8),(-41+k*1.6,y+25,9.8),.052,'4e4f4b',4)
     # 北侧荒地与围墙带
-    for x in range(-6,53,3):
+    for x in range(-6,76,3):
         slab(x,297,2.98,.25,1.9,'a69e92',2.1)
         slab(x,297,.42,.5,2.35,ivory,2.55)
-        for j in range(7):
+        for j in range(7 if x<53 else 0):
             for _ in range(5):rng.random()
             rng.randrange(3)
     for y in range(303,500,12):
-        slab(-14,y,3,.5,5.3,steel,.32)
+        slab(-18,y,3,.5,5.3,steel,.32)
         for k in (-1,1):
-            slab(-14+k,y,.33,.33,5.4,steel,5.6)
-            rod((-14+k,y,5.7),(-14+k,y+12,5.7),.33,'539088')
+            slab(-18+k,y,.33,.33,5.4,steel,5.6)
+            rod((-18+k,y,5.7),(-18+k,y+12,5.7),.33,'539088')
 
 
 def fields():
@@ -779,7 +925,7 @@ def fields():
         slab(x,y,w,d,-.096,'435050')
         grove(x-w/2,y-d/2,3,d,12,2,6)
     # 田块之间的土路、渠沟和路边草带
-    for x0,y0,x1,y1 in [(-693,-621,-660,34),(-636,-56,-260,-44),(-830,-264,-248,-271),(-648,453,-86,490),(-662,-354,-241,-367)]:
+    for x0,y0,x1,y1 in [(-693,-621,-660,34),(-636,-56,-260,-44),(-830,-264,-248,-271),(-648,436,-284,412),(-662,-354,-241,-367)]:
         for j in range(30):
             def edge(k,l,z):
                 t=k/30
@@ -796,7 +942,11 @@ def fields():
                 X,Y,_=edge(j,-6,0)
                 grove(X,Y,7,3,4,1.4,4.3)
     for i,x in enumerate((-652,-544,-412,-296,-149)):
-        plot(x,[-544,-412,-296,-149,-42][i],223,580,['436426','8d7758','937a57','45611c','48631e'][i])
+        plot(x,[-544,-412,-296,-149,-42][i],223,580,['42622e','ac967a','b09a80','376124','3d6527'][i])
+    # 从 58、69 秒能看见近处两块绿田与北侧裸地的分界。
+    slab(-96,500,106,160,-.117,paddies[colours[4]])
+    slab(-96,527,100,4,-.098,'937c65')
+    slab(-221,492,141,73,-.119,'917c64')
     plot(-652,-390,580,802,colours[1])
     plot(-390,-42,580,802,colours[3])
     for y in range(-1540,-675,160):
@@ -816,18 +966,18 @@ def fields():
                     a=j/6
                     b=(j+1)/6
                     rod((x+u,y+a*198,33-16*a*(1-a)),(x+u,y+b*198,33-16*b*(1-b)),.04,glass,4)
-    slab(-132,245,39,38,-.06,'a18c75')
-    slab(-132,245,36,35,-.04,'424348')
+    slab(-152,274,39,43,-.06,'a18c75')
+    slab(-152,274,35,39,-.04,'424348')
     for sign in (-1,1):
-        slab(-132,245+17.8*sign,36,.52,.4,'b4b1ab',.45)
-        slab(-132+18.2*sign,245,.65,36,.42,'b4b1ab',.48)
+        slab(-152,274+19.8*sign,36,.52,.4,'b4b1ab',.45)
+        slab(-152+17.7*sign,274,.65,40,.42,'b4b1ab',.48)
     for x,y in ((-1090,0),(-1650,-400),(-2020,350),(-2550,100)):
         slab(x,y,70,2460,-.12,'778c95')
     ponds=mat('鱼塘反光','93aebf',rough=.115,weather=.095)
     for j in range(87):
         X,Y=r(-2570,-1170),r(-1970,1710)
         slab(X,Y,r(72,170),r(42,103),-.025,ponds)
-    for x,y in [(-73,447),(-318,472),(-474,573),(-588,575),(-690,383)]:
+    for x,y in [(-95,518),(-318,472),(-474,573),(-588,575),(-690,383)]:
         slab(x,y,36,21,-.11,'61553f')
         slab(x,y,21,8,4,'a29988',4.3)
         slab(x+7,y-7,7,8,2.6,'c1b39c',2.9)
@@ -839,10 +989,10 @@ def fields():
         slab(x,y-12,32,.32,1.25,'877b67',1.4)
         slab(x-5,y+6,25,.36,1.65,'8c7f6f',2)
 
-        for side in (-1,1):
-            for k in range(-2,3):
-                slab(x+k*3.8,y+side*4,2,.2,3.5,'333535',2.4)
-            slab(x+side*10.5,y,.2,4,3.5,'383635',2.4)
+        # 沿田单层院落，正屋和两座附房分别开窗。
+        dwelling(x,y,21,8,4,style='农舍',light=True)
+        dwelling(x+7,y-7,7,8,2.6,style='农舍',sides=(1,2,3))
+        dwelling(x-14,y,5,11,2.85,style='农舍',sides=(0,2,3))
         slab(x-7,y-5,5,2,3.9,'979087',.18)
         slab(x,y,22,9,4.3,pick(('743931','506471')), .5)
         grove(x-14,y+5,25,8,14,2,9)
@@ -859,12 +1009,12 @@ def fields():
         slab(X,Y,w,h,-.046,'8f7a60')
         slab(X,Y,w*.66,h*.43,3.44,'bab4a2',3.56)
         slab(X,Y,w*.69,h*.48,3.65,'737d79',.23)
-        for l in range(-1,2):slab(X+l*w*.21,Y-h*.222,1.92,.27,2.41,'4d4b45',1.88)
+        dwelling(X,Y,w*.66,h*.43,3.44,style='农舍',light=X==-212)
         for l in range(8):wood(X+r(-10,10),Y+r(-11,8),r(4.4,10.1))
     for x,y in [(-273,180),(-261,171),(-278,167),(-305,168),(-315,155),(-335,153)]:
         slab(x,y,9,7,3.8,'b5a89b',3.93)
         slab(x,y,9.5,7.48,4.11,'5788a0' if x%2==0 else 'ae8875',.3)
-        for j in range(-1,2):slab(x+2*j,y+3.55,2.99,1.13,.17,'3c3e41',1.56)
+        dwelling(x,y,9,7,3.8,style='农舍',light=x in (-273,-315))
         wood(x+6,y-3,6)
     rng.setstate(state)
     group('田边杂木')
@@ -890,23 +1040,20 @@ def fields():
     for a in range(130):
         x,y=r(-5500,67),r(-4900,4550)
         if hypot(x,y)<1600:continue
-        for _ in range(19):
+        for n in range(19):
             h=r(6,28)
             X,Y=x+r(-170,170),y+r(-120,120)
             c=pick(('927567','c9b39a','aa9e92','b9ac9d','d6c0a1'))
+            if y<-1150 and x<-1240 and .59<Y/X<1.67:continue
             slab(X,Y,20,21,h,c,h+.4)
             slab(X+3,Y,10,12,h+2,c,2.2)
             if h>15:
                 slab(X+10.24,Y,1.1,2.5,h,'b4b1ab',h)
                 slab(X,Y,2.6,21.55,h,'b4b1ab',h)
-            for z in range(3,int(h),5):
-                for f in (0,1):
-                    a,b=Y-8,Y+8
-                    if f:vs=[(X+10.1,a,z-1.9),(X+10.1,b,z-1.9),(X+10.1,b,z),(X+10.1,a,z)]
-                    else:
-                        V=Y+(-10.61 if y>0 else 10.61)
-                        vs=[(X-7,V,z-1.9),(X+7,V,z-1.9),(X+7,V,z),(X-7,V,z)]
-                    mesh(vs,[(0,1,2,3)],'665e58')
+            # 四公里外，仅面向航线的两面占据有效像素。窗井之间留实墙。
+            dwelling(X,Y,20,21,h,levels=max(1,round(h/4.1)),style='天际线',
+                     sides=(1 if X<0 else 3,2 if Y>0 else 0),
+                     light=n==1 and 2000<hypot(X,Y)<3000)
 
     # 保留过往版本其余建筑的伪随机取样顺序，单独调整远山
     import geo,relief
@@ -915,13 +1062,17 @@ def fields():
 
 def build():
     rng.seed(206)
-    global panes
+    global panes,house_panes,homes,alley
+    homes=[];alley=[]
+    house_panes=[mat('背漆玻璃 · 民居 '+c,c,metal=.25,rough=.34)
+                 for c in ('34363c','414347','4e565b','585655','555058','695e58','454548')]
     panes=[mat('背漆玻璃 · 防晒窗 '+c,c,metal=.42,rough=.26) for c in ('2b2e34','35373a','485157','585655')]
     coastal()
     fields()
     town()
     treatment()
     service()
+    lane_markers()
 
 
 
@@ -932,7 +1083,7 @@ def service():
     for x,y,w,d in ((-11,-318,10,138),(210,-213,198,9),(109,-169,9,68),(294,-5,7,103),(310,117,15,37)):
         slab(x,y,w,d,-.058,'777573')
         for side in (-1,1):slab(x+side*(w/2-.15),y,.18,d,-.026,ivory)
-    for y in range(-498,704,63):
+    for y in range(-498,186,63):
         cyl((342,y,13),.43,26,'adaeab',10,.22)
         for k in range(3):
             h=22+k*1.5
@@ -948,7 +1099,7 @@ def service():
         for x in (344,369):slab(x,y-12,.16,27,-.013,ivory)
     for i in range(19):
         slab(-39+i,225,.5,4,-.014,ivory)
-    for x,y in ((-47,-345),(290,307),(200,246),(289,118),(18,253)):
+    for x,y in ((-47,-345),(289,118)):
         for j in range(3):
             X=x+j*3
             slab(X,y,2.4,4.6,2.1,'969795',2.36)
@@ -964,11 +1115,11 @@ def service():
             for X in range(x-32,x+32,8):
                 slab(X,y,.42,.42,7,steel,7.3)
                 slab(X,y+.6,.43,3.8,6.74,steel,.45)
-    for x,y in ((299,121),(214,251),(-39,-331),(296,-227)):
+    for x,y in ((299,121),(-39,-331),(296,-227)):
         for i in range(8):
             slab(x+2.74*i,y,.12,5.2,-.008,ivory)
         slab(x+9.59,y+2.6,19.34,.12,-.008,ivory)
-    for x,y in ((300,121),(311,121),(215,251),(226,251),(-34,-331),(299,-227),(363,103),(349,-208),(353,322),(-33,313),(327,-222),(354,-506),(334,-81)):
+    for x,y in ((300,121),(311,121),(-34,-331),(299,-227),(363,103),(349,-208),(353,322),(-33,313),(327,-222),(354,-506),(334,-81)):
         c=pick(('a55231','dadad7','404346','dbdad7','526375'))
         slab(x,y,1.92,4.55,.93,c,.73)
         slab(x,y+.15,1.78,2.76,1.46,glass,.58)
@@ -981,6 +1132,20 @@ def service():
 def village_edges():
     group('沿河鱼塘 · 水面与堤埂')
     glare=mat('向阳鱼塘','c2d1d4',rough=.167,weather=.07,scale=.13)
+    # 首帧塘群：海拔取场地零高，按分区布置明水与暗色堤埂。
+    def pools(x,y,cols,rows,w,d):
+        a=.58
+        for j in range(rows):
+            for i in range(cols):
+                X=x-i*w*cos(a)+j*d*sin(a)
+                Y=y+i*w*sin(a)+j*d*cos(a)
+                box((X,Y,.094),(w-.5,d-.6,.14),'514d42',-a)
+                box((X,Y,.18),(w-6,d-7,.083),glare,-a)
+    pools(-2112,-3050,7,4,189,149)
+    pools(-2784,-2290,3,3,164,124)
+    pools(-1891,-2200,5,2,145,136)
+    pools(-1360,-1693,2,1,121,109)
+    pools(-1406,-1012,4,2,133,90)
     water=mat('水渠倒影','8ea4ad',rough=.135,weather=.12,scale=.22)
     for x0,y0,n,d in [(-2040,-2470,3,137),(-1510,-1790,3,125),(-1520,-885,2,96),(-1820,-320,2,96),(-1670,-1350,2,134),(-1390,-1000,1,107),(-935,-1460,2,98),(-601,1276,3,91),
                        (-1700,1090,3,95),(-1190,1260,3,101),(-709,923,2,86),(-543,1590,3,134)]:
@@ -1020,16 +1185,14 @@ def village_edges():
             y=y0+r(9,31)
             slab(x,y,21,20,-.019,'776552')
             slab(x,y,15,9,4,'a59d93',4.4)
-            for k in (-1,1):
-                for t in (-4,0,4):
-                    slab(x+t,y+4.56*k,2.5,.17,3.3,glass,2.75)
-                slab(x+7.5*k,y,.17,4,3.2,glass,2)
+            dwelling(x,y,15,9,4,style='农舍',light=i%3==0)
             mesh([(x+u,y+v,h) for u in (-8,8) for v,h in ((-5,4),(0,5.4),(5,4))],
                  [(0,3,4,1),(1,4,5,2),(0,1,2),(3,5,4)],pick(('605b54','7e4737','435059')))
+            rod((x-8,y,5.4),(x+8,y,5.4),.096,'79736f',5)
             grove(x-10,y-9,14,4,5,2,6)
     group('北线 · 田间绿篱与高压线')
     for j in range(112):
-        y=269+j*2.4
+        y=309+j*2.15
         x=-151+9*sin(.045*y)+5*cos(.079*y)
         w=6+17*(1+sin(.041*y))
         for k in range(3):
@@ -1038,14 +1201,14 @@ def village_edges():
         x,y=r(-580,-190),r(118,196)
         wood(x,y,r(1,6))
     for k in range(5):
-        x=-967+192*k
-        y=796+.16*x
-        pylon(x,y,52)
+        x=-1008+192*k
+        y=1072+.16*x
+        pylon(x,y,61)
         if k<4:
             for i in range(12):
                 for sign in (-1,1):
                     def pt(t):
-                        return (x+t*192+sign*5.2,y+t*30.72+sign*5.46,46.36-25*t*(1-t))
+                        return (x+t*192+sign*6.1,y+t*30.72+sign*6.405,54.73-25*t*(1-t))
                     rod(pt(i/12),pt((i+1)/12),.062,glass,4)
     for j in range(140):
         wood(r(-545,-165),222+r(-.7,1),r(1,4))
@@ -1110,9 +1273,11 @@ def suburbs():
             footprints.append((X,Y,w,d))
             slab(X,Y,w,d,h,pick(('c1b7a4','b0a5a2','e3ddcf','b4b1ab')),h+.5)
             slab(X,Y,w+.64,d+.5,h+.41,pick(('69686a','807775','515159')),.51)
-            for k in range(3,int(h),4):
-                slab(X,Y-sign*d/2,w-4,.19,k,glass,1.77)
-                slab(X-w/2,Y,.19,d-4,k,glass,1.52)
+            # 原长条窗不直接作为发光面。面向场地的走廊两侧分开开窗。
+            visible=(0 if sign<0 else 2,3)
+            if X<180:visible+=(1,)
+            dwelling(X,Y,w,d,h,levels=max(1,round(h/4)),style='街屋',
+                     sides=visible,light=i%7==0)
             for k in (-1,1):
                 slab(X+k*w*.3,Y-sign*d/2,.84,.47,h,ivory,h)
             slab(X+2,Y+3,11,10,h+2.7,'b4b1ab',2.49)
@@ -1351,26 +1516,14 @@ def distant_wards():
             box(p(0,0,h/2-.2),(2*a,2*b,h+.4),tint,angle)
             box(p(0,0,h+.37),(2*a+.66,2*b+.66,.78),'8a7b74',angle)
             box(p(a*.4,-b*.37,h+1.18),(a*.68,b*.6,2.6),tint,angle)
-            for side in range(4):
-                sign=(-1,1)[side//2]
-                swap=side%2
-                length=b if swap else a
-                def front(t,z):
-                    return p((a+.16)*sign,t*sign,z) if swap else p(-sign*t,sign*(b+.16),z)
-                faces=[]
-                vs=[]
-                for level in range(nfloor):
-                    z=3.24*level+2.87
-                    for k in (-1,1):
-                        u=k*length*.48
-                        l=length*.31
-                        j=len(vs)
-                        vs.extend((front(u-l,z-1.76),front(u+l,z-1.76),front(u+l,z),front(u-l,z)))
-                        faces.append((j,j+1,j+2,j+3))
-                mesh(vs,faces,gen.choice(('555058','695e58','454548')))
-                if hi:
-                    for k in (-.86,-.27,.33,.86):
-                        box(front(length*k,h*.5),(.83,.85,h),tint,angle)
+            tones=[gen.choice((4,5,6)) for _ in range(4)]
+            dwelling(x,y,2*a,2*b,h,angle=angle,levels=nfloor,style='住宅',
+                     tones=tones,light=i%3==1)
+            if hi:
+                for k in (-.86,-.27,.33,.86):
+                    for sign in (-1,1):
+                        box(p(sign*(a+.16),k*b,h*.5),(.83,.85,h),tint,angle)
+                        box(p(k*a,sign*(b+.16),h*.5),(.83,.85,h),tint,angle)
     row(-2065,1152,5,44,.54,True)
     row(-1989,1085,12,32,.58)
     row(-2040,986,9,29,.79)

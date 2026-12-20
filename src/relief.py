@@ -39,6 +39,10 @@ def ranges():
  for i in range(4):
   # 近山缓缓上升，远端主脊通过量取的天际线，背面留一层低对比余脉
   d=(2440,3090,3940,4510)[i]+np.sin(t*10.5+3*i)*109
+  # 开场 400–970 像素的水面反投影落在约 3 至 4 公里。
+  # 局部后撤山脚留出塘群，在原来的仰角上重算山脊高度。
+  flat=np.clip(np.minimum((t-3.47)/.2,(4.37-t)/.2),0,1)
+  d+=((5000,5320,5710,6170)[i]-d)*flat*flat*(3-2*flat)
   upper=121+(profile-121)*d/radius
   relief=(np.sin(16*t+i*2.7)*10+np.cos(41*t+3*i)*7)*[1.15,.86,.215,.54][i]
   relief+=np.sin(t*76+i)*3+np.cos(142*t+i)*1.9+np.sin(214*t-i)+rng.uniform(-1.55,1.55,len(t))

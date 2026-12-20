@@ -17,8 +17,8 @@ assert sc.render.engine=='CYCLES'
 assert (sc.render.resolution_x,sc.render.resolution_y,sc.render.resolution_percentage)==(1920,1080,100)
 assert sc.render.image_settings.color_depth=='16'
 assert sc.cycles.samples==192 and sc.cycles.adaptive_threshold<.00801
-assert len([im for im in bpy.data.images if im.packed_file])>=27
-for k in ['实地 · ground','实地 · district','航拍 · 感光层','筒身展开 · 褪色漆与流挂']:
+assert len([im for im in bpy.data.images if im.packed_file])>=30
+for k in ['实地 · ground','实地 · district','航拍 · 感光层','雨丝 · 1','雨丝 · 2','筒身展开 · 褪色漆与流挂']:
  assert k in bpy.data.images and bpy.data.images[k].packed_file,k
 assert sc.compositing_node_group and len(sc.compositing_node_group.nodes)>8
 print('已打包图像',sum(bool(i.packed_file) for i in bpy.data.images))
@@ -67,4 +67,60 @@ for f in list(range(1,4903,12))+[4903]:
  previous=position
 assert max(steps)<15
 print('每12帧位移最大值',round(max(steps),3))
+# 重新载入后做一次时间往返，覆盖手动、自动与天气联动。自检不回写工程。
+sys.dont_write_bytecode=True;sys.path.insert(0,str(root/'src'))
+import weather_panel as ui
+o=sc.objects[ui.NAME];solar=sc.objects['西南 · 午后']
+calc=sc.objects['光照计算 · 只读']
+bulb=bpy.data.lights['灯具 · 道路']
+fog=bpy.data.node_groups['潮湿空气 · 距离衰减'].nodes['空气密度'].inputs[1]
+assert bpy.context.view_layer.objects.active==o
+assert not bpy.data.texts['潮南 · 天气面板.py'].use_module
+assert not bpy.app.autoexec_fail
+assert not o[ui.AUTO] and abs(o[ui.HOUR]-13.4)<1.e-4
+def sample(key,f=1):
+ ui.apply(o,key);sc.frame_set(f)
+ print('环境',key,round(solar.data.energy,4),round(bulb.energy,4),round(fog.default_value,7))
+ return (solar.data.energy,bulb.energy,fog.default_value)
+day=sample('day')
+assert abs(day[0]-3.36)<.001 and day[1]==0 and abs(day[2]+.000435)<1.e-7
+assert sample('night')[0]==0 and bulb.energy>200
+for key,source in [(ui.HOMES,'沿街 · 巷尾'),(ui.STREET,'沿街 · 街道')]:
+ lamp=bpy.data.lights[source]
+ assert lamp.energy>0
+ o[key]=0.;o.update_tag();bpy.context.view_layer.update()
+ assert lamp.energy==0 and bulb.energy>200
+ o[key]=1.;o.update_tag();bpy.context.view_layer.update()
+ assert lamp.energy>0
+assert bpy.data.images['室内 · 窗框与分间照明'].packed_file
+assert any(me.uv_layers.get('窗洞 · 室内分间') for me in bpy.data.meshes)
+assert sample('mist')[2]<day[2]*4 and sample('rain')[0]<.1 and calc['水膜']>.9
+assert sample('sunset')[0]>.1 and sample('morning')[0]>.1
+ui.apply(o,'day');o[ui.AUTO]=True;o[ui.HOUR]=12.;o[ui.PERIOD]=360;o.update_tag()
+sc.frame_set(1);rot=solar.matrix_world.to_quaternion();assert solar.data.energy>3.3
+sc.frame_set(181);assert solar.data.energy==0 and bulb.energy>200
+sc.frame_set(361);assert solar.data.energy>3.3 and abs(rot.dot(solar.matrix_world.to_quaternion()))>.99999
+o[ui.LAMPS]=0.;o.update_tag();sc.frame_set(181);assert bulb.energy==0
+sample('day',4903)
+trees=list(bpy.data.node_groups)+[sc.world.node_tree]+[m.node_tree for m in bpy.data.materials if m.node_tree]
+drivers=[fc for block in [*sc.objects,*bpy.data.lights,*trees] if block.animation_data for fc in block.animation_data.drivers]
+assert len(drivers)>50 and all(d.is_valid and d.driver.is_simple_expression for d in drivers)
+# 手动拖动时刻时，即使时间轴停在当前帧也必须刷新
+o[ui.HOUR]=23.;o.update_tag();bpy.context.view_layer.update()
+assert solar.data.energy==0 and bulb.energy>200
+o[ui.HOUR]=13.4;o.update_tag();bpy.context.view_layer.update()
+assert abs(solar.data.energy-3.36)<.001 and bulb.energy==0
+assert bpy.data.texts['潮南 · 天气面板.py'].as_string().strip()==(root/'src/weather_panel.py').read_text(encoding='utf8').strip()
+ui.register()
+assert len(ui.STATES)==12 and all(key in o for key,*_ in ui.PROPS)
+for state in ui.STATES:
+ assert 'FINISHED' in bpy.ops.chaonan.preset(key=state)
+ for key,expected in zip((ui.HOUR,ui.CLOUD,ui.HAZE,ui.RAIN,ui.WET),ui.STATES[state][1:]):
+  assert abs(o[key]-expected)<1e-5,(state,key)
+ assert abs(calc['水膜']-max(o[ui.WET],o[ui.RAIN]*.95))<1e-5,state
+ print('已验证预设',state,ui.STATES[state][0])
+assert 'FINISHED' in bpy.ops.chaonan.camera(key='58') and sc.camera.name.startswith('58  ')
+assert 'FINISHED' in bpy.ops.chaonan.camera(key='01') and sc.camera.name.startswith('01  ')
+ui.unregister()
+print('时间、灯光、天气与循环验证通过，简单驱动器',len(drivers))
 print('工程验证通过')

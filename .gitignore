@@ -1,5 +1,5 @@
 # 保留 src、相机解算、原始材质、两张采样原片和对照页源码。
-# 安装 requirements.txt 中的依赖后运行 .\rebuild.ps1 -Task build 或 .\rebuild.ps1
+# 双击一键生成.cmd，或运行 .\rebuild.ps1 -Task full 生成全部成图。
 
 # Blender 和 Python 的临时文件
 /tmp/
@@ -20,6 +20,10 @@ Thumbs.db
 /images/CN_*.png
 /images/Detail_*.png
 /images/flight_*
+/images/weather/
+/天气预览.jpg
+/夜景细节对照.jpg
+/review/night/
 # 对照图与航线预览可从原片、上版成图和本版渲染结果恢复。
 # 只有这两张原片采样图供 src/recover.py 直接使用。
 /review/ref/*.jpg

@@ -9,9 +9,9 @@ def light():
  w=bpy.data.worlds.new('粤东 · 海雾');w.use_nodes=True;sc.world=w
  t=w.node_tree;t.nodes.clear();l=t.links.new
  tc=node(t,'TexCoord',-980,220);v=node(t,'SeparateXYZ',-780,220);l(tc.outputs['Normal'],v.inputs[0])
- m=node(t,'Math',-580,220,operation='MULTIPLY');m.inputs[1].default_value=-3.7;l(v.outputs[2],m.inputs[0])
+ m=node(t,'Math',-580,220,operation='MULTIPLY');m.inputs[1].default_value=-3.7;v.name='天顶高度';l(v.outputs[2],m.inputs[0])
  sky=node(t,'ValToRGB',-380,210)
- for i,c in enumerate([(.166,.215,.348,1),(.114,.163,.286,1)]):sky.color_ramp.elements[i].color=c
+ for i,c in enumerate([(.164,.218,.33,1),(.128,.172,.279,1)]):sky.color_ramp.elements[i].color=c
  l(m.outputs[0],sky.inputs[0])
  path=node(t,'LightPath',-280,-80)
  tint=node(t,'MixRGB',100,130);tint.inputs[1].default_value=(.268,.312,.438,1)
@@ -26,7 +26,7 @@ def light():
  env=node(t,'TexEnvironment',-284,-579);env.image=asset('sky','kloofendal')
  cloud=node(t,'MixRGB',54,-384,blend_type='MULTIPLY')
  cloud.inputs[0].default_value=1
- cloud.inputs[2].default_value=(.269,.266,.306,1)
+ cloud.inputs[2].default_value=(.296,.295,.324,1)
  l(env.outputs[0],cloud.inputs[1]);l(cloud.outputs[0],tint.inputs[1])
  # 在远端天光上叠一层柔软的薄云，环境反射保留真实 HDR
  vec=node(t,'VectorMath',-1121,731,operation='MULTIPLY')
@@ -41,6 +41,7 @@ def light():
  l(glow.outputs[0],veil.inputs[1]);l(whisp.outputs[0],veil.inputs[2])
  l(path.outputs[0],tint.inputs[0]);l(veil.outputs[0],tint.inputs[2])
  bg=node(t,'Background',345,120);out=node(t,'OutputWorld',560,120)
+ glow.name='天空渐变';tint.name='天空分流';sun.name='向光';skytex.name='云纹';bg.name='背景';out.name='世界输出'
  l(tint.outputs[0],bg.inputs[0]);l(bg.outputs[0],out.inputs[0])
  s=bpy.data.lights.new('西南 · 午后','SUN');s.energy=3.36;s.angle=radians(1.43);s.color=(1,.91,.851)
  ob=bpy.data.objects.new(s.name,s);collection('日照').objects.link(ob)

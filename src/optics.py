@@ -24,12 +24,12 @@ def apply(sc):
   link(a,n.inputs[0]);n.inputs['Size'].default_value=(r,r)
   return n.outputs[0]
  inner=spread(original,1.68,-878,95,'镜头点扩散')
- base=mix(original,inner,.36,'MIX',-606,360,'光学低通')
+ base=mix(original,inner,.401,'MIX',-606,360,'光学低通')
  outer=spread(original,19.6,-594,-45,'逆光散射')
- base=mix(base,outer,.038,'MIX',-357,360,'镜片间杂散光')
+ base=mix(base,outer,.051,'MIX',-357,360,'镜片间杂散光')
  correct=create('CompositorNodeHueSat',-131,360,'传感器色彩')
  link(base,correct.inputs[0])
- correct.inputs['Saturation'].default_value=.963
+ correct.inputs['Saturation'].default_value=1.034
  base=mix(correct.outputs[0],(1.013,.978,1.023,1),1.,'MULTIPLY',90,360,'日光白平衡')
  # 宽半径的反差补偿，避免抗锯齿后的暗部失去结构
  details=spread(base,5.75,329,-81,'中频')

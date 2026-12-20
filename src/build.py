@@ -23,6 +23,8 @@ finishes.apply()
 lens.setup()
 import optics
 optics.apply(geo.sc)
+import weather
+weather.install(geo.sc)
 print('面数',sum(len(m.polygons) for m in bpy.data.meshes),flush=True)
 bpy.context.view_layer.update()
 bpy.ops.wm.save_as_mainfile(filepath=str(root/'潮南热电厂.blend'),compress=True,relative_remap=True)

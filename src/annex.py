@@ -68,6 +68,12 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
     if (side==1)!=(s>0):ff=[tuple(reversed(f)) for f in ff]
     mesh(vs,ff,m)
    count=max(1,round(length/(10.68 if factory else 6.04 if pump else 3.85)))
+   if label=='化验室' and side:count=3
+   if '脱硫配套' in label:count=5 if side else 2
+   if label=='取样间' and side:count=2
+   if label=='输煤转接楼' and not side:count=2
+   if label=='配电间' and side:count=2
+   if label=='循环水泵房' and not side:count=8
    pitch=length/count
    tile(0,.026,h-.085,length+.1,.27,.17,'b1aba3')
    tile(0,-.024,h+.3,length+.05,.24,.62,wall)
@@ -94,6 +100,10 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
      rng=Random(int((x+50)*45231+(y+74)*797.4+j*163+k*313+side*434+s*53))
      finish=patch if renew and (k==0 or pump) else wall
      door=(not shared and k==0 and ((front and ((j==count//2 and kind!='office' and not factory) or (factory and j in (0,2,4,6)))) or (back and j==0) or (side==1 and j==count//2 and not shaft and not factory) or (factory and back and j%3==1)))
+     if side and label in ('化验室','取样间'):door=False
+     unit='脱硫配套' in label
+     if unit and side and s<0:door=k==0 and j==3 and label=='脱硫配套北楼'
+     if label=='输煤转接楼' and front:door=False
      if not k:
       # 墙脚只到门垛，卷门与推拉门留出真正的通行净空
       clear=(3.98 if factory and j!=4 else 5.89 if factory else min(2.8,pitch*.79+.08)) if door else 0
@@ -103,9 +113,17 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
        tile(u,.032,.24,(pitch-clear)*.5,.105,.184,'726c64')
      # 照片中配电长边的窗较高，转运塔的中间层封闭，保留外墙留缝
      solid=shared or (shaft and k in (1,n-2) and side==1) or (pump and side and k==0 and j%2==0) or (factory and side and j>0)
+     if unit and side:
+      solid=(j in (1,3) and (k==n-1 or s>0)) or (k==0 and j in (1,4))
+     if side and label=='化验室' and s<0:solid=j!=1
+     if side and label=='取样间':solid=False
+     if side and label=='配电间' and s<0:
+      solid=False
+      door=j==0
+     if label=='输煤转接楼' and front:solid=k in (1,2,3)
      if solid and not door:
       tile(mid,-.145,z+.5*high,pitch,.29,high,finish)
-      if not shared and (pump or shaft) and (j+side+k)%3==0 and pitch>2.5:
+      if not shared and (pump or (shaft and side)) and (j+side+k)%3==0 and pitch>2.5:
        # 通风口防雨罩、叶片和旧封堵边框
        ht=z+high*.6
        tile(mid,.014,ht,1.72,.018,1.39,old)
@@ -120,12 +138,16 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
       continue
      if door:
       a=min(pitch*.79,(5.82 if j==4 else 3.92) if factory else 2.72);b=min(high-.72,4.82 if factory else 3.37);base=.16
+     elif unit:
+      a,b=(.64,.75) if j==1 and side else (1.83,1.42 if k==1 else 2.12)
+      base=high*.37
      elif factory:
       a=min(pitch*.62,3.79);b=2.87;base=1.64
      elif shaft:
       a=min(pitch*.4,1.25);b=1.71;base=1.57
      elif pump:
       a=min(pitch*.56,2.11);b=1.29 if n>1 else 1.66;base=min(high-b-.42,1.84 if n>1 else 2.05)
+      if label=='配电间' and side and s<0:a,b,base=2.12,1.84,2.35
      else:
       a=min(pitch*.56,1.73);b=1.86;base=1.30
      for f in S:
@@ -222,7 +244,7 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
        tile(mid,.39,zz+b*.5+.18,a+.44,.91,.166,ivory)
        for f in S:
         tile(mid+a*.44*f,.171,zz+b*.5-.008,.061,.45,.25,steel)
-      if not pump and not shaft and not factory and ((front and k==1 and label=='化验室' and j in (6,7,8,10,12)) or (not front and rng.random()<.23)):
+      if not pump and not shaft and not factory and ((front and k==1 and label=='化验室' and j in (6,7,8,10,12)) or (back and rng.random()<.23)):
        # 外机，排水管，立面金属托架
        tile(mid+.13,.28,z+base-.52,1.03,.45,.63,'c7c2b7')
        t=mid+.034;hh=z+base-.524
@@ -239,7 +261,7 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
     if j%5==1 and not shaft and not shared:
      tile(mid+.92,.16,h-.68,.42,.28,.14,'aaa598')
    # 二次敷设的电缆有轻微垂度，在旧锚点间布设，端头下引至防雨箱
-   trunk=(label=='取样间' and (front or (side and s<0))) or (label=='化验室' and (side and s<0 or front)) or (pump and h>5 and back) or (shaft and side and s<0)
+   trunk=(label=='化验室' and back) or (pump and h>5 and back) or (shaft and side and s<0)
    if trunk and length>7:
     line=high+.25 if n>1 else high-.8
     start=-length*.5+(.54 if not (label=='化验室' and front) else 6*pitch+.56)
@@ -272,7 +294,7 @@ def block(label,x,y,w,d,n,kind='office',high=4.6,col='dedbd4',flat='787574',deck
     tile(0,.042,k*high+.073,length,.134,.097,'c6c3bd')
    if pump or shaft:
     tile(0,.04,h-.32,length,.06,.049,'aaa79f')
-   if not shaft and not shared and (side==1 or back):
+   if not shaft and not shared and back:
     # 配电管线仅设在山墙和背立面
     z=h-.58
     for ofs in (0,.12):
@@ -318,7 +340,7 @@ def transfer(x1,y1,h1,x2,y2,h2):
   pts=[p(t0,q1,z1),p(t1,q1,z1),p(t1,q2,z2),p(t0,q2,z2)]
   mesh(pts,[(0,1,2,3)],c)
  roof=mat('输煤廊浅色聚酯漆','dbd6d2',.14,.49,.16)
- plates=mat('输送机海蓝彩钢','0d8ecb',.17,.425,.24,.69)
+ plates=mat('输送机海蓝彩钢','008ccc',.08,.48,.18,.59)
  count=round(length/2.49)
  for s in S:
   panel(0,1,0,2.34,s*3.08,2.02,roof)
@@ -362,13 +384,25 @@ def workshop():
   for k in range(10):
    B(9+4.78*k,v,h+.19,.39,1.1,.36,'bcb7b1')
   cyl((9,v,h+.26),.48,.6,al)
- block('化验室',14.6,142,56,14.7,2,'office',4.56,'d5d3cb','797876',False)
- h=block('取样间',-3.4,125,19.7,11.36,2,'pump',4.28,'d5d2cb','747474',False)
- vent(-8.1,124,h,.99)
- block('配电间',132,146,16.5,54,2,'office',4.65,'c8c5be','757572')
- block('循环水泵房',92,115,43,13.5,1,'pump',6.3,'c8cbc7','8395a5')
- block('值班房',101,165,22,12,1,'pump',4.8,'ccc9be','8d847a')
- block('管廊值班间',36,121,5.2,4.36,1,'pump',3.5,'c3bfb0','655f5a',False)
+ block('化验室',14.55,142,56,17,2,'office',5.4,'e1e0da','797876',False)
+ h=block('取样间',-3.45,120.45,20,13.1,2,'pump',4.92,'e0ddd6','747474',False)
+ vent(-8,119.9,h,.99)
+ # 38、48 两帧交会，白墙长房两端和泵房天窗均沿东西轴展开
+ block('配电间',105.25,139,45,11.9,1,'pump',9.98,'deded9','807d75',False)
+ block('循环水泵房',111.4,173.5,49.4,8.61,1,'pump',9.48,'e1dfd8','807d7b',False)
+ for j in S:
+  B(82.687,139+j*2.975,6.35,.146,2.46,1.27,'303435')
+  for k in range(-1,2):B(82.592,139+j*2.975+k*.62,6.35,.062,.055,1.27,steel)
+ B(82.07,136.02,4.38,1.62,4.2,.23,'aeafa9')
+ for i in range(5):vent(90.4+7.38*i,139,9.98,.83)
+ # 48 号可辨认的四个风机，位于第二长房北面
+ B(112,190,4.13,28,7.6,8.25,'b2afa4')
+ B(112,190,8.36,28.2,7.76,.27,'bdb7ab')
+ B(112,186.15,4.93,27,.11,2.22,'363536')
+ for i in range(4):
+  fan(101.5+7*i,190,8.58,2.47)
+  for t in S:B(101.5+7*i+t*3.29,186.07,4.91,.37,.31,2.26,steel)
+ block('管廊值班间',36,121,5.2,4.36,1,'pump',3.5,'e1dcd5','655f5a',False)
  group('设备小院 · 变压器围墙和雨棚')
  for x,y,w,d in [(24.6,116.2,30.2,.24),(50.5,116.2,16,.24),(9.8,122,.24,11.89),(58.42,124,.25,15.63),(25,127.76,30.54,.24),(50.94,131.5,15.17,.24)]:
   B(x,y,1.59,w,d,3.21,mat('抹灰 · 院墙','d2cfc4',rough=.88,weather=.31,scale=.76))
@@ -386,24 +420,48 @@ def workshop():
   if i==8 or i==9:continue
   B(10+i*3.7,116.05,1.56,.29,.35,3.12,'c2c1b8')
  for j in range(6):
-  x=-32+R.uniform(0,2);y=121+j*12
+  x=-18.05+R.uniform(0,1.45);y=121+j*12
   tree(x,y,R.uniform(2.8,4.8),j)
 def build():
  workshop()
  # 三座小跨工作间和两座过路转运塔
- block('脱硫配套南楼',-23.6,15.2,11.85,29.8,4,'office',4.48,'c5c3c0','767170',False)
- block('脱硫配套北楼',-23.6,46,11.85,29.64,4,'office',4.48,'d0ccc8','8b817e',False)
- block('转运楼',9,84,12.7,12.8,5,'shaft',4.39,'d1cec9','757070',False)
- block('输煤转接楼',34.58,85,9,9,5,'shaft',4.83,'ddd9d5','868282',False)
- transfer(-42,78,8.9,6.6,84,18.52)
- transfer(11.5,84,16.76,34.57,85,20.5)
+ # 53、64 两机位量得相邻屋檐为 16.59 与 21.58 米
+ block('脱硫配套南楼',-22.58,20.83,10.94,20,3,'office',5.33,'e8e6e1','767170',False)
+ block('脱硫配套北楼',-22.55,44.24,10.65,26.56,4,'office',5.23,'e5e2dc','797672',False)
+ group('脱硫配套 · 低屋面开敞蓝棚')
+ B(-22.36,22.97,20.89,4.55,6.57,.17,'188fc0')
+ for i in S:
+  for j in S:
+   B(-22.36+2.15*i,22.97+3.13*j,18.45,.113,.122,4.86,steel)
+  B(-22.36+2.15*i,22.97,17.12,.139,6.36,.18,steel)
+  B(-22.36+2.15*i,22.97,20.71,.152,6.36,.26,al)
+ for z in (17.43,17.95):B(-22.36,19.87,z,4.34,.083,.076,'af863e')
+ for j in range(9):B(-24.51+j*.54,19.87,17.56,.046,.076,1.02,steel)
+ vent(-18.96,27.1,15.99,.62)
+ # 58、82 收幅过路廊桥下的低檐白房，车辆卷门朝向罐侧
+ B(-12.05,84.35,3.35,13.41,9.18,6.7,mat('抹灰 · 廊下用房','e3ded3',rough=.84,weather=.19))
+ B(-12.05,84.35,6.71,13.55,9.3,.23,'87857e')
+ B(-9.47,79.73,1.87,4.3,.11,3.74,'75716d')
+ B(-9.47,79.51,3.88,4.59,.63,.24,steel)
+ for j in range(15):B(-9.47,79.659,.17+j*.23,4.28,.041,.038,shade)
+ B(-16.92,79.71,1.96,1.97,.144,1.26,dark)
+ B(-16.92,79.62,1.96,.091,.057,1.25,steel)
+ block('转运楼',9,84,12.7,12.8,5,'shaft',4.72,'dad8d4','757070',False)
+ block('输煤转接楼',37.2,84,9,10.9,5,'shaft',4.25,'ebe9e5','868282',False)
+ # 转接楼正面两列高窗下可见的连续落线
+ for j in S:
+  for i in S:
+   u=37.2+j*2.25+.17*i
+   rod((u,78.45,3.31),(u,78.45,18.61),.046,'777980',6)
+ transfer(-42,81.4,8.9,6.6,84,18.52)
+ transfer(11.5,84,14.6,37.2,84,16.5)
  group('转运楼 · 天面接闪带与通讯箱')
  for x,y in [(5,80),(12,88)]:
   for j in range(3):
    a=2*pi*j/3
-   rod((x+.91*cos(a),y+.91*sin(a),22.13),(x,y,28.9),.062,'555b62',6)
-   rod((x+3*cos(a),y+3*sin(a),22.1),(x,y,27),.018,'5f5855',5)
-  cyl((x,y,26.1),.061,8.45,'747477',6)
- B(6.5,86,22.62,2,1.09,1.03,ivory)
- for u,v,w,d,h in [(28,4,9,11,4.75),(25,53,8,8,6.38),(29,-10,9,9,5.34),(37,-69,10,9,8.2)]:
-  block('风机值班室 %d'%v,u,v,w,d,1,'pump',h,'c7c2bd','777370',False)
+   rod((x+.91*cos(a),y+.91*sin(a),23.7),(x,y,30.55),.062,'555b62',6)
+   rod((x+3*cos(a),y+3*sin(a),23.7),(x,y,28.65),.018,'5f5855',5)
+  cyl((x,y,27.75),.061,8.45,'747477',6)
+ B(6.5,86,24.27,2,1.09,1.03,ivory)
+ for u,v,w,d,h in [(22.5,53.7,22.1,11.1,6.38)]:
+  block('风机值班室 %d'%round(v),u,v,w,d,1,'pump',h,'c7c2bd','777370',False)
