@@ -1,0 +1,4 @@
+# 使用与 Blender 生成流程相同的数值、图像和科学计算库。
+-r ../../blender/requirements.txt
+# 仅本地 HTTPS 测试和 --check 的临时证书流程需要此项。
+cryptography==49.0.0

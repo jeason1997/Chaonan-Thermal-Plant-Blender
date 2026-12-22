@@ -1,37 +1,49 @@
-# 保留 src、相机解算、原始材质、两张采样原片和对照页源码。
-# 双击一键生成.cmd，或运行 .\rebuild.ps1 -Task full 生成全部成图。
-
-# Blender 和 Python 的临时文件
+# 生成目录与本地资料
+/archive/
+/output/
 /tmp/
-/logs/
-__pycache__/
-*.py[cod]
+/reference/*
+!/reference/README.md
+!/reference/samples/
+/reference/samples/*
+!/reference/samples/CN_78.jpg
+!/reference/samples/CN_82.jpg
+/blender/images/
+/blender/logs/
+/blender/review/
+/blender/tmp/
+/blender/surface/
+/blender/山海修订对照/
+/blender/雨后实拍机位/
+/blender/*.html
+/blender/*.jpg
+/blender/*.png
+/web/assets/
+/web/网页实机_*.jpg
+# 三维工程、渲染与离线分发包
+*.blend
 *.blend[0-9]*
 *.blend@
 *.blend.tmp
+*.npz
+*.exr
+*.mp4
+*.mov
+*.mkv
+*.zip
+*.7z
+*.log
+# 证书、个人设置、环境与缓存
+*.key
+*.cer
+*.pem
+*.pfx
+*.p12
+.env
+.env.*
+__pycache__/
+*.py[cod]
 .venv/
+.vs/
 Thumbs.db
 .DS_Store
-
-# 只排除本工程的可再生成结果，手动另存的其他 .blend 仍会显示在 Git 里。
-/潮南热电厂.blend
-/潮南热电厂*.zip
-/surface/onsite.npz
-/images/CN_*.png
-/images/Detail_*.png
-/images/flight_*
-/images/weather/
-/天气预览.jpg
-/夜景细节对照.jpg
-/review/night/
-# 对照图与航线预览可从原片、上版成图和本版渲染结果恢复。
-# 只有这两张原片采样图供 src/recover.py 直接使用。
-/review/ref/*.jpg
-!/review/ref/CN_78.jpg
-!/review/ref/CN_82.jpg
-/review/v1/
-/review/thumb/
-/review/route/
-/同机位对照.jpg
-/细节对照.jpg
-/道路与远山.jpg

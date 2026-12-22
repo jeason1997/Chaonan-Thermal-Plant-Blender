@@ -1,6 +1,7 @@
 @echo off
 setlocal
-powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "%~dp0rebuild.ps1" -Task build -Setup -Rebake
+cd /d "%~dp0"
+powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "tools\build.ps1" %*
 if errorlevel 1 (
     pause
     exit /b 1

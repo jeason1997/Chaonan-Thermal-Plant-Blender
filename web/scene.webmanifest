@@ -1,0 +1,13 @@
+{
+  "name": "潮南热电厂 · 自由漫游",
+  "short_name": "潮南漫游",
+  "lang": "zh-CN",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["fullscreen","standalone"],
+  "background_color": "#14202b",
+  "theme_color": "#19232b",
+  "icons": [{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]
+}

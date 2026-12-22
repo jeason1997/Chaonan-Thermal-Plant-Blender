@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#19232b"><title>潮南热电厂 · 自由漫游</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="潮南漫游"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<script>if(location.protocol!=='file:'){const l=document.createElement('link');l.rel='manifest';l.href='scene.webmanifest';document.head.append(l)}</script>
+<link rel="stylesheet" href="style.css?v=5"><link rel="stylesheet" href="touch.css?v=4"></head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="潮南热电厂三维场景，拖动或单指滑动转向，双指缩放"></canvas>
+<div id="loading"><div class="brandmark"><svg viewBox="0 0 48 48"><path d="M4 38H43M10 31V19L20 25V19L30 25M30 31L32 9H38L40 31M15 31H16M23 31H24"/></svg></div><h1>潮南热电厂</h1><span id="loadText">正在启动实时渲染</span><progress max="100" value="4"></progress><button id="retry" hidden>切换兼容模式</button></div>
+<div id="overlay">
+ <header>
+  <div class="brand"><div class="brandmark"><svg viewBox="0 0 48 48"><path d="M4 38H43M10 31V19L20 25V19L30 25M30 31L32 9H38L40 31M15 31H16M23 31H24"/></svg></div><div><b>潮南热电厂</b><span>广东 · 汕头</span></div></div>
+  <div id="compass" aria-label="镜头朝向"><div id="ticks"></div><i></i><output id="bearing"></output></div>
+  <div class="actions pane">
+   <button data-panel="weather" aria-label="时间与天气" title="时间与天气" aria-expanded="true"><i data-icon="sun"></i><span id="clock">07:06</span></button>
+   <button data-panel="settings" title="显示设置" aria-label="显示设置"><i data-icon="sliders"></i></button>
+   <button id="full" title="全屏 F" aria-label="切换全屏"><i data-icon="full"></i></button>
+   <button id="hide" title="隐藏界面 H" aria-label="隐藏界面"><i data-icon="eye"></i></button>
+  </div>
+ </header>
+ <div class="panels">
+  <section class="pane pop" id="weather">
+   <h2>时间与天气<button data-close aria-label="收起时间与天气"><i data-icon="close"></i></button></h2>
+   <div class="time"><input type="time" id="time" value="07:06" aria-label="时分"><button id="cycle" title="自动昼夜循环" aria-label="自动昼夜循环"><i data-icon="play"></i>昼夜</button></div>
+   <input type="range" id="hour" min="0" max="1439" step="1" value="426" aria-label="时间">
+   <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+   <div class="presets" id="presets"></div>
+   <div class="group">
+    <label>云量 <input type="range" id="cloud" aria-label="云量"><output></output></label>
+    <label>雨量 <input type="range" id="rain" aria-label="雨量"><output></output></label>
+    <label>雾量 <input type="range" id="haze" aria-label="雾量"><output></output></label>
+    <label>湿度 <input type="range" id="wet" title="路面湿度" aria-label="路面湿度"><output></output></label>
+   </div>
+  </section>
+  <section class="pane pop" id="settings" hidden>
+   <h2>显示设置<button data-close aria-label="收起显示设置"><i data-icon="close"></i></button></h2>
+   <div id="device"></div>
+   <a id="memory" href="safe.html">切换到省内存模式</a>
+   <div class="row">动态范围 <select id="output" aria-label="动态范围"><option value="auto">自动 HDR / SDR</option><option value="sdr">仅 SDR</option></select></div>
+   <p id="signal" role="status"></p>
+   <details id="details"><summary>检测显示能力</summary><dl><dt>网页环境</dt><dd id="contextInfo"></dd><dt>渲染接口</dt><dd id="backendInfo"></dd><dt>屏幕报告</dt><dd id="rangeInfo"></dd><dt>画布输出</dt><dd id="canvasInfo"></dd></dl><p id="reason"></p></details>
+   <div class="group">
+    <label>峰值 <input type="range" id="peak" min="400" max="2400" step="100" value="1600" aria-label="HDR 目标峰值，尼特"><output></output></label>
+    <label>曝光 <input type="range" id="exposure" min="-20" max="20" value="0" aria-label="曝光"><output></output></label>
+    <label>转向 <input type="range" id="sensitivity" min="50" max="200" step="5" value="100" aria-label="转向灵敏度"><output></output></label>
+   </div>
+   <div class="row">画质 <select id="quality" aria-label="画质"><option value="ultra">极致</option><option value="high" selected>高</option><option value="balanced">均衡</option><option value="eco">流畅</option></select></div>
+   <div class="row">飞行速度 <select id="pace" aria-label="飞行速度"><option value="2">步行 · 2 m/s</option><option value="12" selected>漫游 · 12 m/s</option><option value="48">航拍 · 48 m/s</option></select></div>
+   <div class="row">显示性能 <input type="checkbox" id="profiler" aria-label="显示性能"></div>
+  </section>
+  <section class="pane pop" id="fullscreenHelp" hidden>
+   <h2>全屏浏览<button data-close aria-label="关闭全屏说明"><i data-icon="close"></i></button></h2>
+   <p id="fullInfo"></p>
+   <p id="homeTip" hidden>在 Safari 点“分享” → “添加到主屏幕”，如有“作为网页 App 打开”选项请开启。之后从主屏幕图标打开，可去掉地址栏和底部工具栏。</p>
+   <button id="immerse">进入沉浸模式</button>
+  </section>
+  <section class="pane pop" id="help" hidden>
+   <h2>漫游操作<button data-close aria-label="收起操作说明"><i data-icon="close"></i></button></h2>
+   <dl><dt>鼠标拖动 / 单指</dt><dd>旋转视角</dd><dt>单击画面</dt><dd>锁定鼠标</dd><dt>Esc</dt><dd>释放鼠标</dd><dt>W S</dt><dd>前进、后退</dd><dt>A D</dt><dd>左右平移</dd><dt>Q / E</dt><dd>下降 / 上升</dd><dt>Shift</dt><dd>按住加速</dd><dt>滚轮 / 双指</dt><dd>调节视角</dd><dt>左侧摇杆</dt><dd>移动，外圈加速</dd><dt>右侧箭头</dt><dd>按住升降</dd><dt>1 – 5</dt><dd>切换机位</dd><dt>空格</dt><dd>播放 / 暂停航线</dd><dt>R</dt><dd>回到初始机位</dd><dt>F / H</dt><dd>全屏 / 隐藏界面</dd></dl>
+  </section>
+ </div>
+ <div id="stats" class="pane" hidden></div>
+ <button type="button" id="streaming" class="pane" hidden>部分区域加载失败 · 重试</button>
+ <div id="tourBar" class="pane" hidden><span>航线</span><input aria-label="漫游进度" type="range" id="seek" min="0" max="150" step=".1"><output id="position"></output><button id="stop" title="退出航线"><i data-icon="close"></i></button></div>
+ <footer>
+  <div id="height"><i data-icon="alt"></i><b id="alt">0.0</b><small>m</small><span id="badge">GPU</span></div>
+  <nav class="pane" id="views" aria-label="机位选择"></nav>
+  <button class="pane" id="keys" data-panel="help"><i data-icon="kbd"></i>操作指南</button>
+ </footer>
+</div>
+<div id="notice" role="status"></div>
+<button id="reload" class="pane" hidden>场景已更新 · 点击刷新</button>
+<script src="assets/version.js?v=4"></script>
+<button id="reveal" hidden title="显示界面 H" aria-label="显示界面"><i data-icon="eye"></i></button>
+<script src="assets/catalog.js?v=4"></script><script src="assets/environment.js?v=4"></script>
+<script src="world.js?v=4"></script><script src="decoder.js?v=4"></script><script src="stream.js?v=4"></script>
+<script src="shaders.js?v=4"></script><script src="optics.js?v=4"></script><script src="gpu.js?v=5"></script><script src="compat.js?v=4"></script>
+<script src="display.js?v=6"></script><script src="touch.js?v=6"></script><script src="app.js?v=6"></script></body></html>

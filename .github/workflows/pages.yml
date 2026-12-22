@@ -1,0 +1,58 @@
+name: 构建场景并部署漫游
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'blender/**'
+      - 'reference/samples/**'
+      - 'web/**'
+      - 'tools/**'
+      - '.github/workflows/pages.yml'
+      - '.gitattributes'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chaonan-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: 校验 Blender 安装包并生成模型与静态网站
+        shell: pwsh
+        run: ./tools/pages_build.ps1
+      - name: 无窗口浏览器检验并生成首页预览
+        shell: pwsh
+        run: |
+          $py = './blender/tmp/scene-venv/Scripts/python.exe'
+          & $py -m pip --disable-pip-version-check install --only-binary=:all: playwright==1.65.1
+          if ($LASTEXITCODE) { throw '无法准备浏览器测试' }
+          & $py -B -X utf8 tools/pages_preview.py
+          if ($LASTEXITCODE) { throw '网页渲染自检失败' }
+          Copy-Item -LiteralPath 'output/previews/morning.jpg','output/previews/blue.jpg' -Destination output/site
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: output/site
+          retention-days: 1
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

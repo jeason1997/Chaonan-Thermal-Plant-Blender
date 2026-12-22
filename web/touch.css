@@ -1,0 +1,35 @@
+/* 触摸扩展只定义虚拟移动和升降，其他布局统一由 style.css 控制。 */
+#touchFlight{
+  --t-size:clamp(92px,26vmin,124px);-webkit-touch-callout:none;
+  position:absolute;left:calc(var(--left) + 5px);right:calc(var(--right) + 5px);
+  bottom:calc(var(--bottom) + 65px);display:flex;align-items:center;justify-content:space-between;
+  pointer-events:none;
+}
+#touchStick,#touchLift button{
+  pointer-events:auto;touch-action:none;cursor:pointer;position:relative;
+  background:#11202e6b;border:1px solid #fff7;border-radius:50%;
+  box-shadow:0 2px 9px #0003,inset 0 0 0 1px #11212e22;
+  color:white;transition:border-color .12s,background-color .12s;
+}
+#touchStick{width:var(--t-size);height:var(--t-size);display:grid;place-items:center}
+#touchStick svg{width:100%;height:100%;position:absolute;pointer-events:none}
+#touchStick path:first-child{stroke:var(--accent)}
+#touchThumb{
+  display:block;pointer-events:none;width:36%;aspect-ratio:1;border-radius:50%;
+  background:#f8fbffce;border:1px solid #fffa;box-shadow:0 2px 9px #060f2166;
+  transition:transform .14s ease-out;
+}
+#touchStick.held #touchThumb{transition:none}
+#touchStick.held,#touchLift button.held{border-color:var(--accent);background:#172635b8}
+#touchStick.boost #touchThumb{background:var(--accent)}
+#touchLift{display:grid;gap:9px;pointer-events:none}
+#touchLift button{height:clamp(44px,12vmin,52px);aspect-ratio:1;padding:0}
+#touchLift button.held{color:var(--accent)}
+#touchLift svg{width:23px;height:23px;pointer-events:none}
+
+@media(max-width:730px),(max-height:515px){
+ #overlay.has-pop #touchFlight{display:none}
+}
+@media(max-width:730px){
+ #overlay.has-tour #touchFlight{bottom:calc(var(--bottom) + 118px)}
+}

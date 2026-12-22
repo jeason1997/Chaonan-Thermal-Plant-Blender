@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮南 · 步行视角</title>
+<style>
+*{box-sizing:border-box}body{background:#101719;color:#e0e8e6;font:15px system-ui,"Microsoft YaHei",sans-serif;margin:0}main{width:min(94%,1490px);margin:auto;padding:22px 0}header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}h1{font-size:20px;font-weight:560;letter-spacing:2px}a{color:#a8d5cd}button{cursor:pointer;font:inherit;padding:8px 12px;border:0;border-radius:4px;color:#c3d1d0;background:#233034}button:hover{background:#374e53}button[aria-pressed=true]{background:#c4e9dc;color:#132927}nav{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0 16px}img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;background:#070c0e}footer{color:#9baaaa;margin-top:15px}strong{color:#f1ede3}#error{background:#233034;padding:16px}
+</style>
+<main>
+<header><h1>潮南　/　步行视角</h1><a id="open" target="_blank">打开原尺寸 ↗</a></header>
+<nav aria-label="步行视点"></nav>
+<p hidden id="error">这个机位还没有成图。生成工程后，运行 <code>.\rebuild.ps1 -Task walk</code> 即可。</p>
+<img id="picture" alt="">
+<footer><strong id="where"></strong><span>左右方向键切换　·　1920 × 1080　·　Cycles</span><span id="level"></span></footer>
+</main>
+<script>
+const shots=[[8,'自建楼入口'],[10,'新楼街景'],[9,'院落原机位'],[7,'田间院落'],[0,'取样间'],[1,'化验室'],[2,'化水车间'],[3,'东侧主路'],[4,'西侧厂道'],[5,'南侧路口'],[6,'北侧管廊']]
+const el=k=>document.getElementById(k),pic=el('picture')
+const keys=shots.map(([id,name],i)=>{
+ const b=document.createElement('button')
+ b.textContent=name
+ b.onclick=()=>show(i)
+ document.querySelector('nav').appendChild(b)
+ return b
+})
+let active=0
+function show(i){
+ active=(i+shots.length)%shots.length
+ const [id,label]=shots[active]
+ keys.forEach((key,j)=>key.setAttribute('aria-pressed',String(j===active)))
+ el('where').textContent=pic.alt=label
+ el('level').textContent=id>=7?'民居与院内细节为区域参考推定':'工业建筑近景重建'
+ el('open').href=pic.src='../images/walk_'+id+'.png'
+ if(location.hash!=="#"+id)location.replace("#"+id)
+}
+pic.onerror=()=>{el('error').hidden=false;pic.hidden=true;pic.style.display='none'}
+pic.onload=()=>{el('error').hidden=true;pic.hidden=false;pic.style.display='block'}
+document.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(active+(e.key==='ArrowLeft'?-1:1))}}
+show(Math.max(0,shots.findIndex(([k])=>String(k)===location.hash.slice(1))))
+</script>
+</html>
