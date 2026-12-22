@@ -1,4 +1,4 @@
-"""从已保存的山海修订版工程中只读提取网页几何和蓝调时刻的实际灯光。"""
+"""从同一份主工程提取可见几何、手动天气、原航线和蓝调时刻的实际灯光。"""
 from pathlib import Path
 import sys, subprocess, json, os
 
@@ -30,10 +30,8 @@ def run():
     draft.np=np
     draft.bpy=bpy
     if not bpy.app.background or Path(bpy.data.filepath).resolve()!=PROJECT:
-        raise RuntimeError('仅限后台运行于山海修订版工程')
+        raise RuntimeError('只能在指定工程的后台进程中导出')
     sc=bpy.context.scene
-    sc.frame_set(min(sc.frame_end,3655))
-    bpy.context.view_layer.update()
     if '--inspect' in sys.argv:
         from collections import Counter
         mats=Counter()
@@ -53,6 +51,20 @@ def kind(name,original):
     tag=original(name)
     if tag==1 and '沥青' not in name:return 21
     if tag:return tag
+    # 车辆清漆、隔热玻璃与橡胶独立于墙面及带窗帘的建筑玻璃。
+    if name.startswith('厂车 · '):
+        label=name.removeprefix('厂车 · ')
+        if label.startswith('夹层车窗'):return 25
+        if label.startswith(('胎侧','轮胎','密封条','车门胶边','织物','座椅')):return 26
+        if label.startswith(('驾驶室','清漆面','赭红烤漆','象牙白','蓝绿漆','烟灰漆','厢梁','积灰顶盖')):return 24
+        if label.startswith(('制动灯罩','近光灯罩','转向灯罩','红反光膜','安全黄','小型车牌')):return 27
+    if name.startswith('厂务 · 风机基础混凝土'):return 13
+    if name.startswith(('钢板漆 · 户外低压箱','钢板漆 · 缓冲罐','铸铁 ·','耐候漆 · 防撞黄')):return 15
+    if name.startswith(('密封橡胶 · ','灯壳 · 防水胶圈')):return 26
+    if name.startswith('土面 · '):return 18
+    if name.startswith(('厂务 · 叶片旧铝漆','厂务 · 护栏钝化层','厂务 · 旗杆转环','厂务 · 锌花风筒',
+                        '厂务 · 旧紧固件','厂务 · 风道内衬','厂车 · 阳极氧化铝','厂车 · 拉丝不锈钢',
+                        '厂车 · 压花铝板','厂车 · 底盘大梁','厂车 · 后视镜')):return 15
     if name.startswith(('环厂道路','汽机间磨损地坪','混凝土 · 散水坡')):return 21
     if name.startswith(('煤棚 · 风化烤漆钢板','锅炉四 · 烤漆钢板','锅炉五 · 旧漆面','锅炉罩 · 海蓝彩钢',
                         '输送机海蓝彩钢','转运站 · 鲜蓝板','除尘顶盖','雨棚 · 青蓝')):return 11

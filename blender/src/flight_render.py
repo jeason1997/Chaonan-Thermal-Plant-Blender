@@ -1,4 +1,4 @@
-"""从基础场景生成山海修订版 150 秒动画，构建与批量渲染可以分开执行。"""
+"""在统一工程里配置、核对并渲染 150 秒漫游，不回写编辑状态。"""
 import sys,shutil,math,time,json
 from pathlib import Path
 sys.dont_write_bytecode=True
@@ -8,14 +8,13 @@ from day_flight import sample,basis,COUNT,FPS,TITLES,CACHE
 from rain_film_4k import SIZE,complete
 from rain_proof import check_optics
 
-JOB=CACHE/'production_coast'
+JOB=CACHE/'production'
 FRAMES=JOB/'frames'
 STEM='潮南漫游_从清晨到入夜_4K30_HDR10'
-PROJECT=ROOT/(STEM+'_山海修订版.blend')
+PROJECT=ROOT/'潮南热电厂.blend'
 VIDEO=ROOT.parent/'output/video'/(STEM+'.mp4')
 STOP=JOB/'暂停'
 TEST=(2191,1891,2431,1081,2521,3151,4500,661,1441,3655,1)
-BASE=ROOT/'潮南热电厂.blend'
 
 def curve(owner,path,values,index=-1):
     import numpy as np
@@ -145,7 +144,7 @@ def check(sc,i):
     sc.frame_set(i)
     bpy.context.view_layer.update()
     p,l,w=sample((i-1)/FPS)
-    ctrl=sc.objects[ui.NAME]
+    ctrl=sc.objects[ui.EFFECTIVE] if sc.get('统一工程版本') else sc.objects[ui.NAME]
     cam=sc.camera
     assert np.allclose(cam.matrix_world.translation,p[:3],atol=.0001)
     assert np.allclose(np.array(cam.matrix_world.to_3x3()),basis(p).T,atol=.00001)
@@ -191,13 +190,17 @@ def render():
     bpy.context.preferences.filepaths.save_version=0
     bpy.context.preferences.filepaths.file_preview_type='NONE'
     FRAMES.mkdir(exist_ok=True,parents=True)
-    build=Path(bpy.data.filepath).resolve()==BASE
-    if construct:assert build,'请打开基础场景再构建动画'
-    if verify:assert not build,'请打开已保存的动画工程进行检查'
-    if build:
-        if PROJECT.exists() and not construct:raise FileExistsError(PROJECT)
-        build_from_scene(sc)
-    else:assert Path(bpy.data.filepath).resolve()==PROJECT
+    import weather_panel as ui
+    if not sc.get('统一工程版本'):
+        raise RuntimeError('请先通过一键生成创建统一工程。')
+    ui.select(sc,sc['原航线相机'])
+    ui.flight(sc,True)
+    ui.output(sc,True)
+    # 仅在队列的内存副本里恢复既定的 4K HDR10 制作参数。
+    sc.frame_start=1
+    sc.render.resolution_x,sc.render.resolution_y=SIZE
+    sc.render.resolution_percentage=100
+    sc.cycles.samples=8
     assert sc.get('天际线版本')==3
     check_optics(sc)
     r=sc.render
@@ -212,15 +215,6 @@ def render():
     assert not bpy.data.libraries
     for im in bpy.data.images:
         if im.users and im.source=='FILE':assert im.packed_file,im.name
-    if build:
-        stage=ROOT/(STEM+'.writing.blend')
-        assert 'FINISHED' in bpy.ops.wm.save_as_mainfile(filepath=str(stage),compress=True,relative_remap=True,copy=True)
-        if PROJECT.exists():
-            backup=ROOT/'tmp'/('原动画_'+str(time.time_ns())+'.blend')
-            shutil.copy2(PROJECT,backup)
-            print('已备份动画',backup.relative_to(ROOT),flush=True)
-        stage.replace(PROJECT)
-        print('保存动画工程',PROJECT.name,flush=True)
     if construct or verify:return
     order=list(TEST) if '--test' in args else [*TEST,*range(1,COUNT+1)]
     if '--pick' in args:
@@ -247,7 +241,7 @@ if __name__=='__main__':
         from master_queue import executable,child_env
         JOB.mkdir(exist_ok=True,parents=True)
         cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec',
-             str((BASE if '--build' in sys.argv or not PROJECT.exists() else PROJECT).relative_to(ROOT)),
+             str(PROJECT.relative_to(ROOT)),
              '--python-exit-code','5','-P','src/flight_render.py','--',*sys.argv[1:]]
         with (JOB/'initial.log').open('ab') as fp:
             subprocess.run(cmd,cwd=ROOT,env=child_env(),check=True,stdout=fp,stderr=subprocess.STDOUT,

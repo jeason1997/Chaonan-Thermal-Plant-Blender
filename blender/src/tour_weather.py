@@ -118,15 +118,18 @@ def render(keys, frames):
     import weather_panel as ui
     scene = bpy.context.scene
     assert Path(bpy.data.filepath).resolve() == master.PROJECT
+    master.prepare_batch(scene)
     control = scene.objects[ui.NAME]
     base_ev = scene.view_settings.exposure
     base_world = scene.world
+    # 统一工程的日盘与云层已经由时间驱动，不能再次覆盖着色网络。
+    unified = bool(scene.get('统一工程版本'))
     optics = False
     for key in keys:
-        if key in ('dawn','morning','sunrise','twilight') and not optics:
+        if not unified and key in ('dawn','morning','sunrise','twilight') and not optics:
             sun_optics(scene)
             optics = True
-        if key in ('sunrise','twilight'):
+        if not unified and key in ('sunrise','twilight'):
             scene.world = scene.world.copy()
             sky_after_rain(scene,STYLES[key][0])
         if key in ('east','west','dusk') and optics:
@@ -145,16 +148,16 @@ def render(keys, frames):
         print('天气试拍', key, STYLES[key], '直射', scene.objects['西南 · 午后'].data.energy,
               '灯光',scene.objects['光照计算 · 只读']['厂灯'],flush=True)
         sys.argv = [sys.argv[0],'--','--resume','--frames', *map(str, frames)]
-        master.main()
+        master.main(prepared=True)
         if (master.BASE/'暂停').exists():
             break
-        if key in ('sunrise','twilight'):
+        if not unified and key in ('sunrise','twilight'):
             scene.world = base_world
 
 def launch(args):
     from master_queue import child_env, executable, PROJECT
     if not PROJECT.is_file():
-        raise SystemExit('需先生成 A 版漫游工程。')
+        raise SystemExit('需先生成潮南热电厂主工程。')
     WORK.mkdir(exist_ok=True,parents=True)
     cmd = [str(executable()),'-b','--factory-startup','--disable-autoexec',PROJECT.name,
            '--python-exit-code','5','-P','src/tour_weather.py','--',*args]

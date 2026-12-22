@@ -7,7 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / '雨后实拍机位/蓝调内街_只改湿路.blend'
+SOURCE = ROOT / '潮南热电厂.blend'
 CACHE = ROOT / 'tmp/tour/long'
 
 
@@ -273,7 +273,9 @@ def main():
         raise RuntimeError('只在指定的后台工程中读取几何')
     scene = bpy.context.scene
     mesh = [o for o in scene.objects if o.type == 'MESH']
-    hidden = {o for o in mesh if o.hide_render or not o.visible_camera or not o.visible_get()}
+    # 实体预演不解析体积积分，不能将云层和烟羽的边界网格当作实心建筑。
+    hidden = {o for o in mesh if o.hide_render or not o.visible_camera or not o.visible_get()
+              or o.name in {'烟囱 · 凝结与卷吸','海风 · 层积云'}}
     groups = []
     for ob in mesh:
         if ob in hidden or not ob.modifiers:

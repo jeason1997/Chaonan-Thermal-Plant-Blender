@@ -4,6 +4,17 @@ import sys,bpy,json
 root=Path(__file__).resolve().parents[1]
 cams=json.loads((root/'src/flight.json').read_text())
 sc=bpy.context.scene
+sys.path.insert(0,str(root/'src'))
+import weather_panel as ui
+if sc.get('统一工程版本'):
+ ui.select(sc,'01')
+ ui.apply(sc.objects[ui.NAME],'day')
+ ui.output(sc,False)
+ sc.render.resolution_x,sc.render.resolution_y=1920,1080
+ sc.cycles.samples=192
+ sc.cycles.use_adaptive_sampling=True
+ sc.cycles.adaptive_threshold=.008
+ sc.render.use_motion_blur=False
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 if 'audit' in args:
  args.remove('audit');sc.render.resolution_percentage=30;sc.cycles.samples=4;sc.cycles.adaptive_min_samples=2

@@ -80,8 +80,26 @@ function sky(time,cloud,haze,wet,rain){
   hi=hi.map((x,i)=>x+dusk*[.011,.024,.067][i]);
   let lo=blend([.009,.019,.045],[.59,.72,.91],day);
   lo=blend(lo,scale([.83,.94,1.09],(.042+day)*(1-.53*rain)),over);
-  lo=lo.map((x,i)=>x+rise*warm*[1.04,.399,.103][i]+dusk*[.029,.055,.115][i]);
+  lo=lo.map((x,i)=>x+rise*warm*[.34,.189,.103][i]+dusk*[.029,.055,.115][i]);
   return {sun,time,cloud,haze,wet,rain,night,ambient:scale(ambient,1.12),beam:scale(beam,1.21),hi,lo,day,warm,over,fog,rise};
 }
-return {cells,blocks,view,projection,select,shadow,sky,clip,mix,blend,scale,smooth,RAD};
+// 同一份米制风场传入两种渲染器。逐帧积累位移，风向、风速改动不会让云跳到另一边。
+function atmosphere(source={}){
+ const a={wind:5.5,heading:155,rate:1,steam:1,clouds:1,trees:1,water:1,pulse:1,stack:[0,0,102.12],...source};
+ if(!a.stack)a.steam=0;
+ let seconds=0,x=0,y=0;
+ a.advance=dt=>{
+   const t=dt*a.rate;
+   seconds+=t;x+=Math.cos(a.heading*RAD)*a.wind*t;y+=Math.sin(a.heading*RAD)*a.wind*t;
+ };
+ a.sample=right=>{
+   const dx=Math.cos(a.heading*RAD),dy=Math.sin(a.heading*RAD);
+   const lean=clip((right[0]*dx+right[1]*dy)*a.wind*.057,-.72,.72);
+   const blink=1-a.pulse*.94*(1-Math.pow(.5+.5*Math.cos(seconds*1.5*PI),3));
+   return {seconds,wind:[dx,dy,a.wind,lean],flow:[x,y,a.trees,a.water],stack:[...(a.stack||[0,0,0]),a.stack?a.steam:0],
+     layers:[a.clouds,blink,0,0]};
+ };
+ return a;
+}
+return {cells,blocks,view,projection,select,shadow,sky,atmosphere,clip,mix,blend,scale,smooth,RAD};
 })();

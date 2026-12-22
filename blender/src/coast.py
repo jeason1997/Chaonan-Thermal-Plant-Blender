@@ -2,11 +2,13 @@
 from geo import box, cyl, rod, mesh, group, mat, tree
 from math import sin, cos, pi, hypot
 from random import Random
+import waterworks
 
 rng = Random(206)
 r, pick = rng.uniform, rng.choice
 ivory, steel, glass = 'ddd9d2', 'aaaeb2', '424952'
 dirt, paving = 'a09077', 'aea59a'
+freight_bays = []
 
 
 def slab(x, y, w, d, z, c, thickness=.1):
@@ -34,9 +36,9 @@ def road(x,y,w,d):
     v=d>w
     for sign in (-1,1):
         a=sign*(min(w,d)*.5-.7)
-        slab(x+a*v,y+a*(1-v),.17 if v else w,d if v else .17,-.058,'dddad4',.025)
+        slab(x+a*v,y+a*(1-v),.17 if v else w,d if v else .17,-.072,'dddad4',.004)
     for a in range(0,int(max(w,d))-4,10):
-        slab(x if v else x-w/2+a+2,y-d/2+a+2 if v else y,.15 if v else 4,4 if v else .15,-.055,'d8cfac',.02)
+        slab(x if v else x-w/2+a+2,y-d/2+a+2 if v else y,.15 if v else 4,4 if v else .15,-.071,'d8cfac',.005)
 
 
 
@@ -120,9 +122,7 @@ def basin(x,y,w,d,c,depth=3.6):
         for k in range(3):
             for j in range(3):
                 X,Y=x+18*k-18,y+19*j-19
-                cyl((X,Y,depth+1.6),4.6,1.2,'cac2b7',20)
-                cyl((X,Y,depth+2.24),3.82,.15,'726c66',20)
-                cyl((X,Y,depth+2.45),1,.4,'d3ccc2',10)
+                waterworks.exhaust(X,Y,depth+.9,k+3*j)
         return
     pitch=4 if x in (-37,75) else 7
     for i in range(1,int(w/pitch)):
@@ -147,15 +147,7 @@ def treatment():
     for x in (-126,-26):
         for dx in (-8,8):
             X=x+dx
-            cyl((X,-149,6.9),7.11,14,'4d7ab3',48)
-            cyl((X,-149,14.4),7.14,1.1,'739dd0',48,.45)
-            for h in (.35,7,13.8):
-                cyl((X,-149,h),7.16,.12,'7896bf',48)
-            cyl((X,-149,15.18),.45,.5,'434650')
-            for a in (-.2,.2):
-                rod((X+a,-141.82,0),(X+a,-141.82,14.5),.06,steel)
-            for i in range(29):
-                rod((X-.2,-141.82,i*.5),(X+.2,-141.82,i*.5),.04,steel)
+            waterworks.tank(X,-149)
     for x,y,w,d,n in [(-121,-191,57,59,2),(-26,-191,50,59,2),(-72,-178,36,79,1),(-73,-228,153,11,1)]:
         works(x,y,w,d,n,'84807e')
     for x,y,w,d in [(27,-161,33,15),(73,-160,36,17),(62,-183,74,11),(12,-238,11,75),(76,-206,96,13)]:
@@ -172,11 +164,8 @@ def treatment():
             for j in range(5):
                 slab(x+j*1.6-3,y,1.53,2.1,1.5,'d2cdc9',1.65)
                 rod((x+j*1.6-3,y-1.1,1.47),(x+j*1.6-3,y+1.1,1.47),.72,'d3cfc8',10)
-    for X in (-133,-118,-34,-18):
-        for j in range(3):
-            rod((X+j*.4,-141.72,.55),(X+j*.4,-138,.55),.12,steel)
-            rod((X+j*.4,-138,.55),(X+j*.4,-138,2.7),.12,steel)
-            cyl((X+j*.4,-138,2.74),.29,.28,'944132',8)
+    for X in (-134,-118,-34,-18):
+        waterworks.manifold(X,-149)
     for x in (53,60):
         cyl((x,-149,7),2.7,14.5,ivory,24)
         cyl((x,-149,14.65),2.7,.82,ivory,24,.88)
@@ -184,12 +173,15 @@ def treatment():
         slab(x,-149,7.4,6.3,.3,'969390',.53)
     dark=mat('曝气沟','212622',rough=.21,weather=.42)
     mud=mat('均化池','6f4230',rough=.23,weather=.58)
+    levels={}
     for x in (-112,-37,75,187,273):
         for y in (-265,-345):
             if x==-37 and y==-345:
                 slab(x,y,62,64,-.09,'866e59')
                 works(x-13,y,20,43,2)
-            else:basin(x,y,85 if x==75 else 64,66,dark if x!=273 else '3b2925',r(3.2,5.6))
+            else:
+                levels[x,y]=r(3.2,5.6)
+                basin(x,y,85 if x==75 else 64,66,dark if x!=273 else '3b2925',levels[x,y])
     for x in (170,257):
         basin(x,-172,75,60,mud,2.3)
     for x in (240,274):
@@ -229,13 +221,9 @@ def treatment():
         for j in range(0,443,14):
             slab(-143+j,y-4,.35,.55,4,steel,4.3)
         rod((-143,y-4,4),(298,y-4,4),.32,'57716c')
-    for x in (-111,-40,66,267):
-        for y in (-258,-348):
-            if x==-40 and y==-348:continue
-            for j in range(4):
-                X=x+(j-2)*11
-                slab(X,y,3,2.5,5.6,'c4b9a9',1.6)
-                cyl((X,y,5.95),.87,.75,'76746a',10)
+    for (x,y),height in levels.items():
+        if x!=187:
+            waterworks.bank(x,y,height,85 if x==75 else 64)
     for y in (-81,81,175):
         road(256,y,144,8)
         for x in range(192,324,9):wood(x,y+6,r(4,8))
@@ -264,13 +252,13 @@ def treatment():
             slab(x+i*5,-395,4.2,8,1.4,'aca197',1.6)
             for y in (-398,-396,-394,-392):
                 slab(x+i*5,y,3.6,1.5,1.47,'3f444a')
+    # 货车和行驶车辆共用驾驶室、轮毂和漆面。这里仍按原顺序抽取车位和颜色。
+    freight_bays.clear()
     for x in range(-145,307,52):
         for y in (-124,-117):
             if r(0,1)<.5:
-                slab(x,y,10,2.65,2.85,pick(('b64531','864133','e8e4da')),2.45)
-                slab(x+6.3,y,2.5,2.58,2.45,'786251',2.1)
-                for dx in (-3,3,6):
-                    rod((x+dx,y-1.4,.42),(x+dx,y+1.4,.42),.5,'282829')
+                road_z = -.025 if y == -117 and x < 173 else -.075
+                freight_bays.append((x,y,road_z,pick(('b64531','864133','e8e4da'))))
 
 
 def pylon(x,y,H):
@@ -758,9 +746,9 @@ def town():
         for y in range(-431,206,8):
             wood(x-.5 if x>0 else -183,y,r(4,8))
     for x in range(-740,-180,10):wood(x,201,r(4,7))
+    from streetlight import road as street
     for x in range(-180,354,26):
-        cyl((x,204,5),.13,10,'a8a6a1',6)
-        slab(x,205,.38,2.4,10,steel,.25)
+        street(x,204,x,205.81,9.7,top=.19*.365,rad=.19)
     group('印染园区 · 北区厂房')
     slab(193,670,452,900,-.23,'a6a09a')
     from parktrim import surveyed_north

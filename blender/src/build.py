@@ -33,5 +33,7 @@ from glazing import sample_emitters
 sample_emitters()
 print('面数',sum(len(m.polygons) for m in bpy.data.meshes),flush=True)
 bpy.context.view_layer.update()
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'潮南热电厂.blend'),compress=True,relative_remap=True)
+import flight_render,motion
+flight_render.build_from_scene(geo.sc)
+motion.finish(geo.sc)
 print('构建用时',time.monotonic()-now,flush=True)

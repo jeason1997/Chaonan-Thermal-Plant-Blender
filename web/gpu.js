@@ -42,8 +42,10 @@ window.makeGPU=async function(canvas,images){
    const errors=(await m.getCompilationInfo()).messages.filter(q=>q.type==='error');
    if(errors.length)throw Error(errors.map(q=>q.lineNum+' '+q.message).join('\n'));
  }
- const frame=dev.createBuffer({size:400,usage:B.UNIFORM|B.COPY_DST});
- const mirror=dev.createBuffer({size:400,usage:B.UNIFORM|B.COPY_DST});
+ // Scene 末尾的四组向量供主视图、反射及后处理共用。
+ const sceneFloats=116;
+ const frame=dev.createBuffer({size:sceneFloats*4,usage:B.UNIFORM|B.COPY_DST});
+ const mirror=dev.createBuffer({size:sceneFloats*4,usage:B.UNIFORM|B.COPY_DST});
  let raw=new Float32Array(World.cells.length*8);
  World.cells.forEach(c=>{raw.set([...c.origin,0,...c.span,0],c.id*8)});
  const tiles=buffer(raw,B.STORAGE);
@@ -80,7 +82,7 @@ window.makeGPU=async function(canvas,images){
  // 厂区固定的顶视深度图，补足画面外屋顶及高架廊道对于漫射光的遮蔽。
  const cover=target(topSide,topSide,'depth32float').createView();
  const overVP=new Float32Array([1/272,0,0,0,0,1/272,0,0,0,0,-1/400,0,0,0,.5,1]);
- const ceilingData=new Float32Array(100);ceilingData.set(overVP,16);
+ const ceilingData=new Float32Array(sceneFloats);ceilingData.set(overVP,16);
  const ceiling=bind(globals,[buffer(ceilingData,B.UNIFORM),tiles,light,gridBuffer,forestBuffer].map(buffer=>({buffer})));
  let built=false;
  const smooth={magFilter:'linear',minFilter:'linear',mipmapFilter:'linear'};
@@ -170,7 +172,7 @@ window.makeGPU=async function(canvas,images){
  }
  const depth=(view,depthClearValue)=>({view,depthClearValue,depthLoadOp:'clear',depthStoreOp:'store'});
  const color=view=>({view,clearValue:[0,0,0,1],loadOp:'clear',storeOp:'store'});
- const data=new Float32Array(100);
+ const data=new Float32Array(sceneFloats);
  let busy=0,probe=null;
  function draw(f){
    if(busy>1)return false;
@@ -209,6 +211,7 @@ window.makeGPU=async function(canvas,images){
      f.cloud,f.haze,f.wet,f.rain,f.seconds,f.night,f.time,0,w,h,display,f.peak/203,
      Math.pow(2,f.exposure),2*(f.jitter?.[0]||0)/w,2*(f.jitter?.[1]||0)/h,f.history||0],48);
    data[83]=ground;
+   data.set([...f.wind,...f.flow,...f.stack,...f.layers],100);
    function panorama(view,depthView,group,calls){
      const pass=enc.beginRenderPass({colorAttachments:[color(view)],depthStencilAttachment:depth(depthView,0)});
      pass.setBindGroup(0,group);pass.setBindGroup(1,g1);pass.setPipeline(sk);pass.draw(3);
@@ -220,7 +223,7 @@ window.makeGPU=async function(canvas,images){
    // 以路面标高翻转相机，屏幕外的路灯和墙面也能投进水迹。静止时复用反射。
    if(useMirror){
      data[63]=1;
-     const key=[...f.eye,...f.front,f.hx,f.time,f.rain,f.cloud,f.haze,f.wet].join(',');
+     const key=[...f.eye,...f.front,f.hx,f.time,f.rain,f.cloud,f.haze,f.wet,...f.wind,Math.floor(f.seconds*8)].join(',');
      if(key!==lastMirror){
        const m=data.slice();lastMirror=key;
        const flip=v=>[v[0],v[1],-v[2]];

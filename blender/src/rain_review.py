@@ -86,7 +86,7 @@ for(const [name,title,weather,areas] of shots){
    let a=document.createElement('a');a.href=file+ext+'.png';a.textContent=ver+(ext?' HDR':' 4K');section.querySelector('footer').append(a)
   }
  });
- let a=document.createElement('a');a.href=name+'_只改湿路.blend';a.textContent='原灯光湿路版 Blender 工程';section.querySelector('footer').append(a);
+ let a=document.createElement('a');a.href='../潮南热电厂.blend';a.textContent='潮南热电厂主工程';section.querySelector('footer').append(a);
  new ResizeObserver(zoom).observe(st);zoom();
 }
 </script></html>"""

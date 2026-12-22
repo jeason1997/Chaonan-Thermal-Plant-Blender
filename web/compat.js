@@ -76,13 +76,7 @@ window.makeCompat = async function makeCompat(canvas, images) {
     uniform vec3 base, span;
     uniform mat4 lightVP;
   `;
-  const common = `
-    uniform vec3 sun, eye;
-    uniform float cloud, wet, haze, rain, night, seconds;
-    uniform sampler2D sky;
-    out vec4 color;
-    const float PI=3.14159265359;
-    float sat(float x){return clamp(x,0.,1.);}
+  const field = `
     float hash(vec2 p) {
       vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
       v+=dot(v,v.yzx+33.33);
@@ -94,6 +88,15 @@ window.makeCompat = async function makeCompat(canvas, images) {
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
         mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
     }
+  `;
+  const common = field+`
+    uniform vec3 sun, eye;
+    uniform vec4 wind,flow,layers;
+    uniform float cloud, wet, haze, rain, night, seconds;
+    uniform sampler2D sky;
+    out vec4 color;
+    const float PI=3.14159265359;
+    float sat(float x){return clamp(x,0.,1.);}
     float day(){return smoothstep(-.24,.18,sun.z);}
     float dusk(){return 1.-smoothstep(.018,.4,abs(sun.z-.012));}
     vec3 sunColor(){
@@ -107,22 +110,27 @@ window.makeCompat = async function makeCompat(canvas, images) {
       c=mix(c,vec3(.65,.698,.743),cloud*.79*day());
       return c*(1.-.16*rain);
     }
+    ${CN_SHADER.gl.sky}
     vec3 vault(vec3 ray) {
       float alt=clamp(ray.z,0.,1.);
       float a=(atan(ray.y,ray.x)-atan(sun.y,sun.x))/(2.*PI);
-      vec2 st=vec2(.58154+a+.00025*seconds,.5-asin(alt)/PI);
+      vec2 st=vec2(.58154+a,.5-asin(alt)/PI);
       vec3 im=textureLod(sky,st,0.).rgb;
-      vec3 zenith=mix(vec3(.018,.034,.103),vec3(.18,.42,.676),day());
+      vec3 zenith=mix(vec3(.018,.034,.103),vec3(.16,.42,.71),day());
       float fill=smoothstep(.555,.893,dot(im,vec3(.25,.6,.15))-.205*(1.-cloud));
       vec3 skylight=mix(zenith,mix(vec3(.07,.108,.204),vec3(.819,.852,.915),day()),
         sat(.835*cloud+fill*.72));
       skylight*=clamp(.9+(im-.70)*(.74+cloud*1.36),.45,1.5);
-      vec3 c=mix(atmosphere(ray),skylight,smoothstep(.023,.44,alt));
+      vec2 bank=cloudLayer(eye,ray,flow.xy,cloud,layers.x);
+      skylight=mix(zenith,skylight,sat(.18+cloud+.6*(1.-day())));
+      vec3 c=mix(atmosphere(ray),skylight,smoothstep(.023,.32,alt));
+      vec3 white=mix(vec3(.072,.098,.153),vec3(1.08,1.05,.99),day());
+      c=mix(c,white*(.68+.38*bank.y)*(1.-.38*cloud),bank.x);
       float angle=distance(ray,sun);
       vec3 glow=sunColor()*(.065*exp(-2.9*angle)+.77*exp(-13.*angle)
         +2.*(1.-smoothstep(.005,.0075,angle)));
       return c*(1.-.21*rain*smoothstep(.02,.54,alt))
-        +glow*pow(1.-cloud,1.8)*smoothstep(-.016,.015,sun.z);
+        +glow*pow(1.-cloud,1.8)*smoothstep(-.016,.015,sun.z)*(1.-.94*bank.x);
     }
   `;
   const skyPass = create(quad,common+`
@@ -157,6 +165,7 @@ window.makeCompat = async function makeCompat(canvas, images) {
     }
   `,common+`
     flat in vec4 surface;
+    ${CN_SHADER.gl.water}
     in vec2 mapping;
     in vec3 pos;
     uniform sampler2D stack, ash;
@@ -203,6 +212,14 @@ window.makeCompat = async function makeCompat(canvas, images) {
       if(m==8)baseColor=textureGrad(stack,mapping,mx,my).rgb;
       if(m==23)baseColor=textureGrad(ash,mapping,mx,my).rgb*vec3(.80,.95,1.08);
       if(m>=32)baseColor=textureGrad(customMaps,vec3(mapping,float(m-32)),mx,my).rgb;
+      if(m==24){
+        float soil=(1.-smoothstep(.21,1.51,pos.z))*(.036+.083*noise(st*vec2(6.7,1.8)));
+        baseColor=mix(baseColor,vec3(.44,.395,.357),soil);
+        rough=.294+.48*soil-.06*wet;
+      }
+      if(m==25){baseColor=mix(baseColor,vec3(.067,.124,.142),.78);rough=.135;}
+      if(m==26){baseColor*=.965+.057*noise(st*41.);rough=.76-.09*wet;}
+      if(m==27)rough=.24;
       if((road || m>=11) && m!=17 && m<22 && dist<1350.){
         int id=m==1?0:(m==20||m==21)?1:(m==14||m==19)?2:(m==15||panel)?3:4;
         float scale=id==0?6.9:id==1?10.4:id==2?6.3:id==3?5.2:8.7;
@@ -250,7 +267,6 @@ window.makeCompat = async function makeCompat(canvas, images) {
       vec3 refl=reflect(ray,n);
       float rim=pow(1.-sat(dot(-ray,n)),3.5);
       bool surf=pos.x>655.&&min(abs(pos.z+.21),min(abs(pos.z+.31),abs(pos.z+.48)))<.013;
-      bool sea=(m==6&&pos.x>655.)||surf;
       float water=(m==6||surf)?1.:wet*float(road);
       float puddle=.5;
       if(water>0.){
@@ -259,13 +275,14 @@ window.makeCompat = async function makeCompat(canvas, images) {
         vec3 fromSky=fresnelSky(refl);
         rgb*=1.-.43*water;
         rgb=mix(rgb,fromSky,coat*(m==6?.62:(.062+rim*.42)));
-        if(sea){
-          vec2 axis=vec2(pos.x-.42*pos.y,pos.y);
-          float wave=noise(axis*vec2(.51,.18)+seconds*.13);
-          float chop=noise(axis*vec2(2.15,.38)+seconds*.18);
-          float grain=noise(axis*vec2(5.4,2.6));
+        if(m==6||surf){
+          vec3 ripple=windWaves(pos.xy,wind,flow);
+          float wave=ripple.x,chop=ripple.y,grain=ripple.z;
+          vec2 slope=wind.xy*(chop-.5)*.21+vec2(-wind.y,wind.x)*(wave-.5)*.23;
+          refl=reflect(ray,normalize(n+vec3(slope,0.)));
+          fromSky=fresnelSky(refl);
           float shore=1374.+.442*clamp(pos.y,-415.,1690.)+.26*clamp(pos.y+415.,-1390.,0.)+15.*sin(pos.y/136.)+4.*sin(pos.y/56.)+1.2*cos(pos.y*.13);
-          float nearSurf=1.-smoothstep(4.,155.,pos.x-shore);
+          float nearSurf=pos.x>655.?1.-smoothstep(4.,155.,pos.x-shore):0.;
           float foam=smoothstep(.61,.85,wave*.44+chop*.39+grain*.17+(surf?.11:0.))*nearSurf;
           vec3 seaColor=mix(vec3(.11,.27,.34),vec3(.24,.42,.46),nearSurf*(.5+.42*wave));
           rgb=mix(seaColor,vec3(.74,.77,.77),foam)*ambient+fromSky*(.09+.21*rim+.066*wave);
@@ -276,6 +293,10 @@ window.makeCompat = async function makeCompat(canvas, images) {
       if(panel||m==15||glass){
         rgb+=sunColor()*(1.2-rough)*pow(sat(dot(refl,sun)),33.)*direct*v*.21;
         rgb=mix(rgb,fresnelSky(refl),glass?.27+.28*rim:.12*rim);
+      }
+      if(m==24||m==25||m==27){
+        rgb+=sunColor()*(1.2-rough)*pow(sat(dot(refl,sun)),m==25?151.:66.)*direct*v*.31;
+        rgb=mix(rgb,fresnelSky(refl),m==25?.075+.29*rim:.018+.109*rim);
       }
       if(night>.001 && dist<160.){
         vec3 glow=vec3(0.);
@@ -309,7 +330,7 @@ window.makeCompat = async function makeCompat(canvas, images) {
       }
       if(m>=2 && m<=4){
         vec3 bulb=m==2?vec3(1.77,1.3,.88):m==3?vec3(1.18,1.37,1.5):vec3(1.8,.168,.045);
-        rgb=mix(rgb,bulb,night);
+        rgb=mix(rgb,bulb,night*(m==4?layers.y:1.));
       }
       float optical=(.000356+.00136*haze+.00067*rain+.00017*cloud)*max(0.,dist-13.);
       if(m==17){
@@ -321,22 +342,20 @@ window.makeCompat = async function makeCompat(canvas, images) {
     }
   `);
   // 屏幕空间接触阴影、边缘抗锯齿、夜间光晕和雨线。
-  const finish=create(quad,`
+  const finish=create(quad,field+`
     in vec2 uv;
     out vec4 color;
     uniform sampler2D rgbTex;
     uniform highp sampler2D zTex;
     uniform vec2 size;
-    uniform float rain,night,seconds;
-    float hash(vec2 p){
-      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
-      q+=dot(q,q.yzx+33.33);
-      return fract((q.x+q.y)*q.z);
-    }
+    uniform float rain,night,seconds,wet,exposure;
+    uniform vec3 eye,front,rightSpan,upSpan;
+    uniform vec4 wind,vent;
+    ${CN_SHADER.gl.steam}
     float edge(vec3 col){return dot(col,vec3(.27,.61,.12));}
     float depth(vec2 a){return exp2(log2(26001.)*texture(zTex,a).r)-1.;}
     float streak(vec2 coord,float speed,float pitch){
-      coord.x-=.18*coord.y;
+      coord.x+=wind.w*coord.y;
       coord.y+=seconds*speed;
       vec2 p=coord/vec2(5.*pitch,33.*pitch);
       vec2 tile=floor(p);
@@ -376,11 +395,17 @@ window.makeCompat = async function makeCompat(canvas, images) {
       vec2 vignette=uv*2.-1.;
       c*=1.-.046*oc;
       c+=halo*night*.148;
+      if(vent.w>0.){
+        vec2 ndc=uv*2.-1.;
+        vec3 ray=front+ndc.x*rightSpan+ndc.y*upSpan;
+        float alpha=plume(eye,ray,z,vent,wind,seconds,wet,rain);
+        c=mix(c,mix(vec3(.94,.955,.98),vec3(.12,.155,.24),night),alpha);
+      }
       if(rain>.001){
         vec2 q=gl_FragCoord.xy*800./size.y;
         c+=rain*(.41*streak(q,603.,1.2)+.27*streak(q,317.,.77));
       }
-      c*=1.038-.05*dot(vignette,vignette);
+      c*=(1.038-.05*dot(vignette,vignette))*exp2(exposure*.5);
       c+=vec3((hash(gl_FragCoord.xy)-.5)*.004);
       color=vec4(c,1.);
     }
@@ -441,6 +466,9 @@ window.makeCompat = async function makeCompat(canvas, images) {
       layout(location=1) in vec4 rootWidth;
       layout(location=2) in vec4 shape;
       uniform vec3 across, rise;
+      uniform vec4 wind,flow;
+      uniform float seconds;
+      ${CN_SHADER.gl.tree}
       uniform mat4 transform;
       uniform bool depthPass;
       out vec3 pos;
@@ -448,7 +476,8 @@ window.makeCompat = async function makeCompat(canvas, images) {
       flat out vec3 tile;
       void main(){
         local=corner;
-        pos=rootWidth.xyz+across*(corner.x-.5)*rootWidth.w+rise*corner.y*shape.x;
+        vec2 bend=crown(rootWidth.xy,wind,flow,seconds);
+        pos=rootWidth.xyz+across*(corner.x-.5)*rootWidth.w+(rise+vec3(bend,0.))*corner.y*shape.x;
         tile=shape.yzw;
         gl_Position=transform*vec4(pos,1.);
         if(!depthPass)gl_Position.z=2.*gl_Position.z-gl_Position.w;
@@ -676,8 +705,17 @@ window.makeCompat = async function makeCompat(canvas, images) {
   function weather(pass,f){
     gl.useProgram(pass.p);
     const u=pass.u;
-    for(const k of ['wet','rain','cloud','haze','night','seconds']){
+    for(const k of ['wet','rain','cloud','haze','night','seconds','exposure']){
       if(u[k]!=null)gl.uniform1f(u[k],f[k]);
+    }
+    if(u.wind!=null)gl.uniform4fv(u.wind,f.wind);
+    if(u.flow!=null)gl.uniform4fv(u.flow,f.flow);
+    if(u.layers!=null)gl.uniform4fv(u.layers,f.layers);
+    if(u.vent!=null)gl.uniform4fv(u.vent,f.stack);
+    if(u.front!=null){
+      gl.uniform3fv(u.front,f.front);
+      gl.uniform3fv(u.rightSpan,scale(f.right,f.hx));
+      gl.uniform3fv(u.upSpan,scale(f.up,f.hy));
     }
     if(u.sun!=null)gl.uniform3fv(u.sun,f.sun);
     if(u.eye!=null)gl.uniform3fv(u.eye,f.eye);
@@ -692,8 +730,9 @@ window.makeCompat = async function makeCompat(canvas, images) {
     const e=f.eye,dir=f.front,L=f.sun;
     const extent=Math.max(60,Math.min(375,57+1.62*e[2]));
     const focus=[e[0]+dir[0]*extent*.48,e[1]+dir[1]*extent*.48,e[2]+dir[2]*extent*.48];
-    if(shadowReady && Math.abs(f.seconds-lastUpdate)<.12 && dot(L,previousLight)>.99994)return 1;
-    if(shadowReady && dot(L,previousLight)>.9999999 && dot(dir,previousDir)>.998
+    if(shadowReady && Math.abs(f.seconds-lastUpdate)<.12 && dot(L,previousLight)>.99994
+      && Math.hypot(...focus.map((x,i)=>x-previousFocus[i]))<extent*.022)return 1;
+    if(shadowReady && (!f.wind[2]||f.seconds===lastUpdate) && dot(L,previousLight)>.9999999 && dot(dir,previousDir)>.998
       && Math.hypot(...focus.map((x,i)=>x-previousFocus[i]))<extent*.022)return 1;
     const side=Math.hypot(L[0],L[1]);
     const h=side<.0001?[1,0,0]:[L[1]/side,-L[0]/side,0];
@@ -764,9 +803,6 @@ window.makeCompat = async function makeCompat(canvas, images) {
     gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.disable(gl.DEPTH_TEST);
     weather(skyPass,f);
-    gl.uniform3fv(skyPass.u.front,f.front);
-    gl.uniform3fv(skyPass.u.rightSpan,scale(f.right,f.hx));
-    gl.uniform3fv(skyPass.u.upSpan,scale(f.up,f.hy));
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);
     weather(scenePass,f);

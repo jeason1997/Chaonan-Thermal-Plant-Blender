@@ -23,7 +23,18 @@ header,footer{left:var(--left);right:var(--right)}
 header{top:var(--top)}
 footer{bottom:var(--bottom);height:48px}
 .panels{z-index:3;right:var(--right);top:var(--controlsTop);max-height:calc(100dvh - var(--controlsTop) - var(--bottom) - 58px);overscroll-behavior:contain}
-#views{overscroll-behavior:contain}
+#sunny{width:100%;margin-top:11px;font-size:13px;gap:7px;height:32px;color:#fad69c;background:#ffc67410;border:1px solid #ffca823d}
+#sunny[aria-pressed=true],#sunny:hover{background:#ffbf6624;border-color:#ffca8280}
+#sunny svg{width:17px;height:17px}
+#weather .presets{margin-top:7px}
+#weather .presets button{height:47px}
+#weather .presets svg{width:19px;height:19px}
+#weather .group{margin-top:10px;padding-top:6px}
+#weather .dynamics output{min-width:62px;font-variant-numeric:tabular-nums}
+#routeWeather{font-size:12px;border-top:1px solid #fff2;margin-top:6px;color:#dee4eb;padding-top:4px}
+#routeWeather input{accent-color:var(--accent)}
+#views{overscroll-behavior:contain;overflow-x:auto;scrollbar-width:none}
+#views::-webkit-scrollbar{display:none}
 #stats,#streaming{top:var(--controlsTop);left:var(--left)}
 #stats:not([hidden])+#streaming{top:calc(var(--controlsTop) + 84px)}
 #tourBar{bottom:calc(var(--bottom) + 58px);width:min(510px,calc(var(--usable) - 278px))}
@@ -100,4 +111,14 @@ footer{bottom:var(--bottom);height:48px}
  .pop{padding:10px 15px}.pop h2{margin-bottom:6px}
  .panels{max-height:calc(100dvh - var(--controlsTop) - var(--bottom) - 60px)}
  #overlay.has-pop #tourBar{display:none}
+}
+@media(min-width:731px) and (max-height:785px){
+ #weather{padding:11px 15px}
+ #weather h2{margin-bottom:4px}
+ #weather .presets button{height:31px;flex-direction:row}
+ #weather .presets svg{width:16px;height:16px}
+ #weather .group label{height:26px}
+ #weather .group{margin-top:7px;padding-top:5px}
+ #sunny{margin-top:6px}
+ #routeWeather{height:29px}
 }

@@ -1,12 +1,80 @@
 """网页静态层。按原网格材质、活动 UV 和物体局部空间导出，不在浏览器猜测物体位置。"""
 import json
 from collections import Counter
+from functools import lru_cache
 from types import SimpleNamespace
 import bpy
 import numpy as np
 
 
+def environment(sc):
+    """先保存用户打开工程时的设置，再单独求值航线和夜灯。"""
+    import weather_panel as ui
+    wind=sc.objects.get(ui.WIND)
+    weather=sc.objects.get(ui.NAME)
+    air=sc.objects.get('烟囱 · 凝结与卷吸')
+    origin=None
+    if air and not air.hide_render and air.visible_camera:
+        origin=[round(v,5) for v in air.matrix_world.translation]
+    motion=None
+    if wind:
+        motion=dict(wind=wind['风速'],heading=wind['风向'],rate=wind['流速'],steam=wind['水汽浓度'],
+                    clouds=wind['云层厚度'],trees=wind['树冠摆幅'],water=wind['水纹幅度'],
+                    pulse=wind['航标脉冲'],traffic=bool(wind['厂区车流']),stack=origin)
+    manual=None
+    if (weather and (sc.get('统一工程版本') or sc.get('晴空时刻'))
+        and not weather.get(ui.FOLLOW,False) and not weather.get(ui.AUTO,False)):
+        manual=dict(hour=weather[ui.HOUR],cloud=weather[ui.CLOUD],haze=weather[ui.HAZE],
+                    rain=weather[ui.RAIN],wet=weather[ui.WET])
+    # 观察点取自同一工程的相机。在 Blender 里微调机位后，网页同步时跟随。
+    from math import degrees,atan2,hypot
+    from mathutils import Vector
+    views={}
+    for cam in sc.objects:
+        if cam.type!='CAMERA' or not cam.name.startswith('观察 · '):continue
+        world=cam.matrix_world
+        dx,dy,dz=world.to_quaternion() @ Vector((0.,0.,-1.))
+        pose=[*world.translation,degrees(atan2(dy,dx)),degrees(atan2(dz,hypot(dx,dy))),
+              36.*cam.data.lens/cam.data.sensor_width]
+        views[cam.name[5:]]=[round(v,6) for v in pose]
+    return dict(motion=motion,manual=manual,views=views)
+
+
 def export_scene(sc, cache, g, classify):
+    import weather_panel as ui
+    settings=environment(sc)
+    weather=sc.objects.get(ui.NAME)
+    wind=sc.objects.get(ui.WIND)
+    unified=bool(sc.get('统一工程版本'))
+    linked=bool(weather.get(ui.FOLLOW,False)) if weather else False
+    frame,sub=sc.frame_current,sc.frame_subframe
+    camera,end,base=sc.camera,sc.frame_end,sc.render.fps_base
+    pulse=wind.get('航标脉冲') if wind else None
+    # 在内存副本中读取夜间额定灯光。避免晴天导出灯具列表为空，或在航标暗相重复压暗光源。
+    try:
+        if unified:
+            # 原片相机使用 29.97 fps。跟随主工程切回 30 fps，再以同一时基采样相机和天气。
+            if not ui.select(sc,sc['原航线相机']):
+                raise ValueError('工程中的原航线相机缺失，请确认相机名称。')
+            ui.flight(sc,True)
+        if pulse is not None:
+            wind['航标脉冲']=0.
+            wind.update_tag()
+        sc.frame_set(min(sc.frame_end,3655))
+        bpy.context.view_layer.update()
+        return _extract(sc,cache,g,classify,settings)
+    finally:
+        if pulse is not None:
+            wind['航标脉冲']=pulse
+            wind.update_tag()
+        if unified:
+            sc.camera,sc.frame_end,sc.render.fps_base=camera,end,base
+            ui.flight(sc,linked)
+        sc.frame_set(frame,subframe=sub)
+        bpy.context.view_layer.update()
+
+
+def _extract(sc, cache, g, classify, settings):
     from web_camera import export_route
     export_route(sc,cache/'route.json')
     original_kind=g.kind
@@ -67,7 +135,7 @@ def export_scene(sc, cache, g, classify):
         if k==8:k=0
         if '网页类型' in m:
             k=int(m['网页类型'])
-            if k not in set(range(22))-{8}:raise ValueError('无效的网页类型 '+m.name)
+            if k not in set(range(28))-{8,22,23}:raise ValueError('无效的网页类型 '+m.name)
         return (*map(byte,col),k)
     g.rgba=rgba
 
@@ -112,6 +180,13 @@ def export_scene(sc, cache, g, classify):
             (cache/'mesh.bin.part').replace(cache/'mesh.bin')
             report['三角面']=count//3
 
+    @lru_cache(None)
+    def only_volume(m):
+        # 云、烟羽等只连接体积输出的网格仅限定采样范围。绝不能把外壳当成不透明表面。
+        if not m or not m.node_tree:return False
+        output=m.node_tree.get_output_node('CYCLES')
+        return bool(output and output.inputs['Volume'].is_linked and not output.inputs['Surface'].is_linked)
+
     mesh=[];groups=[];lights=[]
     for ob in sc.objects:
         if ob.hide_render:continue
@@ -139,16 +214,23 @@ def export_scene(sc, cache, g, classify):
         me=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph) if convert else ev.data
         try:
             if not me or not me.polygons:continue
+            volume_slots=[i for i,m in enumerate(me.materials) if only_volume(m)]
+            if volume_slots and len(volume_slots)==len(me.materials):
+                report['纯体积边界']+=1
+                continue
             proxy=SimpleNamespace(data=me,matrix_world=ev.matrix_world)
             xyz,colors=g.original(proxy,rooms)
             report['网格物体']+=1
             if convert:report['求值物体']+=1
             tags={i:identify(m) for i,m in enumerate(me.materials)}
             keep=np.ones(len(xyz),bool)
-            if any(tags.values()):
+            if volume_slots or any(tags.values()):
                 slots=g.field(me.loop_triangles,'material_index',dtype='i')
+                if volume_slots:
+                    keep &= ~np.isin(slots,volume_slots)
+                    report['混合网格体积边界三角面']+=int(np.count_nonzero(~keep))
                 for slot,k in tags.items():
-                    if not k:continue
+                    if not k or slot in volume_slots:continue
                     ids=np.flatnonzero(slots==slot)
                     if not len(ids):continue
                     if k==23:
@@ -198,7 +280,8 @@ def export_scene(sc, cache, g, classify):
         for k,name in [(8,'stack'),(23,'coating')]:
             if k not in keys:(cache/(name+'.png')).write_bytes(solid)
     road=heights.most_common(1)[0][0] if heights else 0
-    settings={'waterline':road,'roads':np.asarray(roads).round(3).tolist(),'images':len(extra),'source':bpy.path.display_name_from_filepath(bpy.data.filepath),'report':dict(report),
-              'fallbacks':sorted(fallbacks)}
+    settings.update(waterline=road,roads=np.asarray(roads).round(3).tolist(),images=len(extra),
+                    source=bpy.path.display_name_from_filepath(bpy.data.filepath),report=dict(report),
+                    fallbacks=sorted(fallbacks))
     dump('scene.json',settings)
     print('导出完成',report,'路面',road,'材质降级清单见 scene.json',len(fallbacks),flush=True)

@@ -1,4 +1,4 @@
-"""A 版正式漫游，场景与动画均保留在独立的 Blender 文件中，帧序列可续算。"""
+"""在主工程的内存副本上准备 A 版漫游，保留帧序列断点，不另存工程。"""
 from pathlib import Path
 import sys, math, json, time, os, argparse
 import bpy
@@ -11,7 +11,7 @@ from tour_path import trajectory, LENS
 
 BASE=ROOT/'tmp/tour/hdr10'
 FRAMES=BASE/'frames'
-PROJECT=ROOT/'潮南漫游_A_720p30_HDR10.blend'
+PROJECT=ROOT/'潮南热电厂.blend'
 FPS=30
 COUNT=30*FPS
 
@@ -132,10 +132,18 @@ def setup(sc):
     print('A 版正式工程', r.resolution_x,r.resolution_y,r.fps,c.samples,c.adaptive_threshold,
           sc.camera.name,sc.view_settings.exposure,sc.view_settings.look,flush=True)
 
-def main():
+def prepare_batch(sc):
+    """先卸载主航线的曝光驱动，后续试拍可独立调曝光，不改磁盘中的主工程。"""
+    BASE.mkdir(exist_ok=True,parents=True)
+    if sc.get('统一工程版本'):
+        sc.view_settings.driver_remove('exposure')
+        weather.output(sc,True)
+    setup(sc)
+
+def main(prepared=False):
     args=argparse.ArgumentParser()
     args.add_argument('--frames',nargs='+',type=int)
-    args.add_argument('--save',action='store_true')
+    args.add_argument('--save',action='store_true',help='兼容旧参数，仅保留帧检查点')
     args.add_argument('--resume',action='store_true')
     opt=args.parse_args(sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else [])
     FRAMES.mkdir(parents=True,exist_ok=True)
@@ -147,16 +155,10 @@ def main():
         dev.use=dev.type=='OPTIX'
     assert any(dev.use for dev in pref.devices),'未找到 OptiX 显卡'
     sc.cycles.device='GPU'
-    if not opt.resume:
-        setup(sc)
-    else:
-        assert Path(bpy.data.filepath).resolve()==PROJECT.resolve()
+    assert Path(bpy.data.filepath).resolve()==PROJECT.resolve()
+    if not prepared:
+        prepare_batch(sc)
     assert sc.render.fps==FPS and sc.frame_end==COUNT and sc.cycles.samples==8
-    if opt.save and not PROJECT.exists():
-        prefs=bpy.context.preferences.filepaths
-        prefs.file_preview_type='NONE'
-        prefs.save_version=0
-        bpy.ops.wm.save_as_mainfile(filepath=str(PROJECT),compress=True,relative_remap=False,copy=True)
     assert sc.display_settings.display_device=='Rec.2100-PQ'
     assert sc.view_settings.view_transform=='AgX - HDR 1000 nits'
     print('HDR10 输出',sc.display_settings.display_device,sc.view_settings.view_transform,sc.render.image_settings.color_management,flush=True)

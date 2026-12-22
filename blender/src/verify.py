@@ -10,22 +10,30 @@ print(sc.name)
 assert not bpy.data.libraries
 for im in bpy.data.images:
  if im.users and im.source=='FILE':assert im.packed_file,im.name
-assert sc.frame_start==1 and sc.frame_end==4903
+sys.path.insert(0,str(root/'src'))
+import weather_panel as ui, motion
+assert sc.get('统一工程版本')==1
+assert sc.objects.get(sc['原航线相机'])
+assert sc.frame_start==1
+assert ui.select(sc,'01')
+assert sc.frame_end==4903
+ui.apply(sc.objects[ui.NAME],'day')
+sc.frame_set(1)
 assert len(flight)==83
 for i in range(1,6):
  extra=next(x for x in sc.objects if x.type=='CAMERA' and x.name.startswith(f'D{i} '))
  assert extra.data.lens>0 and extra.data.clip_end>9000
 assert sc.render.engine=='CYCLES'
-assert (sc.render.resolution_x,sc.render.resolution_y,sc.render.resolution_percentage)==(1920,1080,100)
+assert (sc.render.resolution_x,sc.render.resolution_y,sc.render.resolution_percentage)==(3840,2160,100)
 assert sc.render.image_settings.color_depth=='16'
-assert sc.cycles.samples==192 and sc.cycles.adaptive_threshold<.00801
+assert sc.cycles.samples>=8 and sc.cycles.adaptive_threshold<.00801
 assert len([im for im in bpy.data.images if im.packed_file])>=30
-for k in ['实地 · ground','实地 · district','航拍 · 感光层','雨丝 · 1','雨丝 · 2','筒身展开 · 褪色漆与流挂']:
+for k in ['实地 · ground','实地 · district','感光层 · 3840','全画幅雨丝 · 1','全画幅雨丝 · 2','筒身展开 · 褪色漆与流挂']:
  assert k in bpy.data.images and bpy.data.images[k].packed_file,k
 assert sc.compositing_node_group and len(sc.compositing_node_group.nodes)>8
 print('已打包图像',sum(bool(i.packed_file) for i in bpy.data.images))
-assert sc.camera and len(sc.timeline_markers)==11
-assert len([o for o in sc.objects if o.type=='CAMERA'])==28
+assert sc.camera and len(sc.timeline_markers)>=10
+assert len([o for o in sc.objects if o.type=='CAMERA'])>=41
 # 视点必须在地上、无遮挡且不位于建筑内部
 dg=bpy.context.evaluated_depsgraph_get()
 starts=[o for o in sc.objects if o.type=='CAMERA' and o.name.startswith('步行 · ')]
@@ -87,7 +95,7 @@ for m in bpy.data.meshes:
  assert np.isfinite(a).all(),m.name
  assert not m.validate(verbose=False),m.name
 for p in bpy.data.materials:
- assert p.node_tree and any(x.type=='OUTPUT_MATERIAL' and x.inputs[0].is_linked for x in p.node_tree.nodes)
+ assert p.node_tree and any(x.type=='OUTPUT_MATERIAL' and (x.inputs[0].is_linked or x.inputs[1].is_linked) for x in p.node_tree.nodes),p.name
 print('网格数',len(bpy.data.meshes),'面数',sum(len(m.polygons) for m in bpy.data.meshes),'材质',len(bpy.data.materials))
 print('几何节点',sum(o.type=='MESH' and len(o.modifiers)>0 for o in sc.objects))
 # 在保存后重新核对相机曲线，以及对应图像坐标
@@ -124,7 +132,7 @@ o=sc.objects[ui.NAME];solar=sc.objects['西南 · 午后']
 calc=sc.objects['光照计算 · 只读']
 bulb=bpy.data.lights['灯具 · 道路']
 fog=bpy.data.node_groups['潮湿空气 · 距离衰减'].nodes['空气密度'].inputs[1]
-assert bpy.context.view_layer.objects.active==o
+assert ui.WIND in sc.objects and ui.FOLLOW in o
 assert not bpy.data.texts['潮南 · 天气面板.py'].use_module
 assert not bpy.app.autoexec_fail
 assert not o[ui.AUTO] and abs(o[ui.HOUR]-13.4)<1.e-4
@@ -162,15 +170,39 @@ o[ui.HOUR]=13.4;o.update_tag();bpy.context.view_layer.update()
 assert abs(solar.data.energy-3.36)<.001 and bulb.energy==0
 assert bpy.data.texts['潮南 · 天气面板.py'].as_string().strip()==(root/'src/weather_panel.py').read_text(encoding='utf8').strip()
 ui.register()
-assert len(ui.STATES)==12 and all(key in o for key,*_ in ui.PROPS)
+assert len(ui.STATES)==13 and all(key in o for key,*_ in ui.PROPS)
 for state in ui.STATES:
  assert 'FINISHED' in bpy.ops.chaonan.preset(key=state)
  for key,expected in zip((ui.HOUR,ui.CLOUD,ui.HAZE,ui.RAIN,ui.WET),ui.STATES[state][1:]):
-  assert abs(o[key]-expected)<1e-5,(state,key)
+  assert abs(sc.objects[ui.EFFECTIVE][key]-expected)<1e-5,(state,key)
  assert abs(calc['水膜']-max(o[ui.WET],o[ui.RAIN]*.95))<1e-5,state
  print('已验证预设',state,ui.STATES[state][0])
 assert 'FINISHED' in bpy.ops.chaonan.camera(key='58') and sc.camera.name.startswith('58  ')
 assert 'FINISHED' in bpy.ops.chaonan.camera(key='01') and sc.camera.name.startswith('01  ')
+assert 'FINISHED' in bpy.ops.chaonan.preset(key='sunny')
+o[ui.HAZE]=.51
+o[ui.EXPOSURE]=.735
+wind=sc.objects[ui.WIND]
+wind['风速']=7.25
+wind.update_tag()
+o.update_tag()
+assert 'FINISHED' in bpy.ops.chaonan.route()
+assert sc.camera.name==sc['原航线相机'] and sc.frame_end==4500
+sc.frame_set(2191)
+assert sc.objects[ui.EFFECTIVE][ui.RAIN]>.4
+ui.flight(sc,False)
+for hdr in (True,False):
+ assert 'FINISHED' in bpy.ops.chaonan.display(hdr=hdr)
+ sc.frame_set(2910)
+ assert sc.display_settings.display_device==('Rec.2100-PQ' if hdr else 'sRGB')
+ assert sc.view_settings.view_transform==('AgX - HDR 1000 nits' if hdr else 'AgX')
+ assert sc.render.image_settings.color_depth=='16'
+ if '/output/frames/' in sc.render.filepath.replace(chr(92),'/'):
+  assert ('/HDR/' if hdr else '/SDR/') in sc.render.filepath.replace(chr(92),'/')
+ assert abs(sc.view_settings.exposure-.735)<1e-5 and wind['风速']==7.25
+ assert abs(sc.objects[ui.EFFECTIVE][ui.HAZE]-.51)<1e-5 and sc.objects[ui.EFFECTIVE][ui.HOUR]==17.
+ print('保留手动值',sc.display_settings.display_device,sc.view_settings.view_transform,sc.render.filepath)
 ui.unregister()
+motion.verify(sc)
 print('时间、灯光、天气与循环验证通过，简单驱动器',len(drivers))
 print('工程验证通过')

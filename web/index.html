@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-title" content="潮南漫游"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <script>if(location.protocol!=='file:'){const l=document.createElement('link');l.rel='manifest';l.href='scene.webmanifest';document.head.append(l)}</script>
-<link rel="stylesheet" href="style.css?v=5"><link rel="stylesheet" href="touch.css?v=4"></head>
+<link rel="stylesheet" href="style.css?v=7"><link rel="stylesheet" href="touch.css?v=4"></head>
 <body>
 <canvas id="scene" tabindex="0" aria-label="潮南热电厂三维场景，拖动或单指滑动转向，双指缩放"></canvas>
 <div id="loading"><div class="brandmark"><svg viewBox="0 0 48 48"><path d="M4 38H43M10 31V19L20 25V19L30 25M30 31L32 9H38L40 31M15 31H16M23 31H24"/></svg></div><h1>潮南热电厂</h1><span id="loadText">正在启动实时渲染</span><progress max="100" value="4"></progress><button id="retry" hidden>切换兼容模式</button></div>
@@ -26,6 +26,7 @@
    <div class="time"><input type="time" id="time" value="07:06" aria-label="时分"><button id="cycle" title="自动昼夜循环" aria-label="自动昼夜循环"><i data-icon="play"></i>昼夜</button></div>
    <input type="range" id="hour" min="0" max="1439" step="1" value="426" aria-label="时间">
    <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+   <button id="sunny" aria-pressed="false"><i data-icon="sun"></i>晴空 17:00</button>
    <div class="presets" id="presets"></div>
    <div class="group">
     <label>云量 <input type="range" id="cloud" aria-label="云量"><output></output></label>
@@ -33,6 +34,13 @@
     <label>雾量 <input type="range" id="haze" aria-label="雾量"><output></output></label>
     <label>湿度 <input type="range" id="wet" title="路面湿度" aria-label="路面湿度"><output></output></label>
    </div>
+   <div class="group dynamics">
+    <label>风速 <input type="range" id="wind" min="0" max="14" step=".1" aria-label="风速，米每秒"><output></output></label>
+    <label>吹向 <input type="range" id="heading" min="0" max="360" step="1" aria-label="风吹向，正东为零度，正北九十度"><output></output></label>
+    <label>水汽 <input type="range" id="steam" min="0" max="3" step=".01" aria-label="烟囱水汽浓度"><output></output></label>
+    <label>流速 <input type="range" id="rate" min="0" max="3" step=".1" aria-label="环境动态倍率，零为暂停"><output></output></label>
+   </div>
+   <label class="row" id="routeWeather">航线跟随原片天气<input type="checkbox" id="followWeather" checked></label>
   </section>
   <section class="pane pop" id="settings" hidden>
    <h2>显示设置<button data-close aria-label="收起显示设置"><i data-icon="close"></i></button></h2>
@@ -58,7 +66,7 @@
   </section>
   <section class="pane pop" id="help" hidden>
    <h2>漫游操作<button data-close aria-label="收起操作说明"><i data-icon="close"></i></button></h2>
-   <dl><dt>鼠标拖动 / 单指</dt><dd>旋转视角</dd><dt>单击画面</dt><dd>锁定鼠标</dd><dt>Esc</dt><dd>释放鼠标</dd><dt>W S</dt><dd>前进、后退</dd><dt>A D</dt><dd>左右平移</dd><dt>Q / E</dt><dd>下降 / 上升</dd><dt>Shift</dt><dd>按住加速</dd><dt>滚轮 / 双指</dt><dd>调节视角</dd><dt>左侧摇杆</dt><dd>移动，外圈加速</dd><dt>右侧箭头</dt><dd>按住升降</dd><dt>1 – 5</dt><dd>切换机位</dd><dt>空格</dt><dd>播放 / 暂停航线</dd><dt>R</dt><dd>回到初始机位</dd><dt>F / H</dt><dd>全屏 / 隐藏界面</dd></dl>
+   <dl><dt>鼠标拖动 / 单指</dt><dd>旋转视角</dd><dt>单击画面</dt><dd>锁定鼠标</dd><dt>Esc</dt><dd>释放鼠标</dd><dt>W S</dt><dd>前进、后退</dd><dt>A D</dt><dd>左右平移</dd><dt>Q / E</dt><dd>下降 / 上升</dd><dt>Shift</dt><dd>按住加速</dd><dt>滚轮 / 双指</dt><dd>调节视角</dd><dt>左侧摇杆</dt><dd>移动，外圈加速</dd><dt>右侧箭头</dt><dd>按住升降</dd><dt id=viewKeys>1 – 6</dt><dd>切换机位</dd><dt>空格</dt><dd>播放 / 暂停航线</dd><dt>R</dt><dd>回到初始机位</dd><dt>F / H</dt><dd>全屏 / 隐藏界面</dd></dl>
   </section>
  </div>
  <div id="stats" class="pane" hidden></div>
@@ -74,7 +82,7 @@
 <button id="reload" class="pane" hidden>场景已更新 · 点击刷新</button>
 <script src="assets/version.js?v=4"></script>
 <button id="reveal" hidden title="显示界面 H" aria-label="显示界面"><i data-icon="eye"></i></button>
-<script src="assets/catalog.js?v=4"></script><script src="assets/environment.js?v=4"></script>
-<script src="world.js?v=4"></script><script src="decoder.js?v=4"></script><script src="stream.js?v=4"></script>
-<script src="shaders.js?v=4"></script><script src="optics.js?v=4"></script><script src="gpu.js?v=5"></script><script src="compat.js?v=4"></script>
-<script src="display.js?v=6"></script><script src="touch.js?v=6"></script><script src="app.js?v=6"></script></body></html>
+<script src="assets/catalog.js?v=4"></script><script src="assets/environment.js?v=7"></script>
+<script src="world.js?v=7"></script><script src="decoder.js?v=4"></script><script src="stream.js?v=4"></script>
+<script src="shaders.js?v=7"></script><script src="optics.js?v=7"></script><script src="gpu.js?v=7"></script><script src="compat.js?v=7"></script>
+<script src="display.js?v=6"></script><script src="touch.js?v=6"></script><script src="app.js?v=7"></script></body></html>

@@ -56,6 +56,7 @@ const S=[
  ['morning','清晨','07:18',18,29,0,10],
  ['day','日光','13:24',16,20,0,0],
  ['evening','斜阳','16:48',22,23,0,0],
+ ['sunny','晴空','17:00',16,8,0,3],
  ['sunset','日落','17:47',19,26,0,3],
  ['blue','暮色','18:38',31,28,0,9],
  ['night','夜班','22:00',10,18,0,0],
@@ -79,9 +80,9 @@ function display(){
  $('#compare').textContent=(held||shown)?'返回当前预设':'查看原片日光'
 }
 function select(i){held=shown=false;index=i;display()}
-function step(d){select(((index>6?2:index)+7+d)%7)}
+function step(d){select(((index>7?2:index)+8+d)%8)}
 $('#img').onerror=()=>{$('#err').hidden=false;$('#err').textContent='缺少成图，请运行 .\\rebuild.ps1 -Task weather -View '+cam}
-for (const [k,list] of [['timeline',[0,1,2,3,4,5,6]],['weather',[2,7,8,9,10,11]]]){
+for (const [k,list] of [['timeline',[0,1,2,3,4,5,6,7]],['weather',[2,8,9,10,11,12]]]){
  for (const i of list){let b=document.createElement('button');b.dataset.i=i;b.textContent=S[i][1];b.onclick=()=>{stop();select(i)};$('#'+k).append(b)}
 }
 document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cam=+b.dataset.c;display()})

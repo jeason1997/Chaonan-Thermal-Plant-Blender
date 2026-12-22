@@ -3,22 +3,53 @@ from geo import *
 from stack import shell,ring
 from boilers import rail,chute
 from math import radians,hypot
+from roadside import wall_run, cover, grate, cabinet, bollard, verge
 R=random.Random(1413)
 S=(-1,1)
 wall='d2cdc9';steel='999692';black='3b4145';shade='524e4a';dark='30343a';cyan='137eac';brass='c5a358'
 def b(x,y,z,a,d,h,m):
  box((x,y,z),(a,d,h),m)
 def tank(x,y,r,h,c,top=False):
- cyl((x,y,h*.5),r,h,c,48)
- cyl((x,y,h+.23),r,.46,steel,48,r*.1)
+ from waterworks import hoop
+ skin=mat('钢板漆 · 缓冲罐 '+c,c,.41,.47,.235,.62)
+ rim=mat('镀锌板 · 罐体压圈','a19d91',.57,.44,.27,1.39)
+ cyl((x,y,.084),r+.235,.231,mat('混凝土 · 罐座','89867f',.02,.84,.4,1.4),96)
+ cyl((x,y,h*.5+.065),r,h-.13,skin,96)
+ cyl((x,y,h+.23),r,.46,rim,96,r*.1)
+ for a,t in circle(24):
+  u,v=x+(r+.116)*a,y+(r+.116)*t
+  box((u,v,.239),(.22,.141,.081),rim,rot=math.atan2(t,a))
+  cyl((u,v,.313),.036,.073,dark,6)
  for i in range(1,round(h/2)):
-  cyl((x,y,i*2),r+.033,.068,'aaa7a6',48)
- for s in S:rod((x-r-.21,y+s*.28,.3),(x-r-.21,y+s*.28,h+.8),.042,steel)
- for k in range(1,int(h/.33)+1):rod((x-r-.21,y-.28,k*.33),(x-r-.21,y+.28,k*.33),.023,steel)
+  hoop(x,y,i*2,r,.027,rim,96)
+ for s in S:
+  rod((x-r-.21,y+s*.28,.19),(x-r-.21,y+s*.28,h+1.04),.036,rim,12)
+  rod((x-r-.21,y+s*.28,h+1.04),(x-r+.025,y+s*.28,h+1.04),.035,brass,10)
+  for j in range(1,int(h),2):
+   rod((x-r-.21,y+s*.28,j),(x-r+.02,y+s*.28,j),.034,rim)
+ for k in range(1,int(h/.33)+1):rod((x-r-.21,y-.28,k*.33),(x-r-.21,y+.28,k*.33),.021,rim,10)
+ # 护圈从梯梁向外包住背部，在罐顶栏杆开口处收拢。
+ n=round((h-1.85)/.92)
+ for i in range(n+1):
+  z=2.51+(h-1.85)*i/n
+  ring(x-r-.21,y,z,.354,.02,brass,18,pi*.5,pi*1.5)
+  for s in S:rod((x-r-.21,y+s*.28,z),(x-r-.21,y+s*.354,z),.02,brass)
+ for a in (.65,.825,1,1.175,1.35):
+  u,v=x-r-.21+.354*cos(pi*a),y+.354*sin(pi*a)
+  rod((u,v,2.5),(u,v,h+.66),.013,rim,8)
  if top:
-  for z in (.22,.68,1.04):ring(x,y,h+z,r,.027,brass,32)
-  for a,t in circle(20):cyl((x+r*a,y+r*t,h+.52),.025,1.06,brass,5)
-  b(x,y,h+.91,1.1,1.1,1.28,steel)
+  gap=.365/r
+  for z in (.22,.68,1.04):ring(x,y,h+z,r,.027,brass,84,pi+gap,3*pi-gap)
+  for i in range(22):
+   a=pi+gap+(2*pi-2*gap)*i/21
+   cyl((x+r*cos(a),y+r*sin(a),h+.52),.028,1.06,brass,10)
+  # 浆液罐中心另有搅拌器，避免与锥顶通气帽重叠。
+  if y!=69:
+   for z,rad,length,m in ((.51,.46,.127,rim),(.759,.325,.433,dark),(1.055,.471,.134,rim)):
+    cyl((x,y,h+z),rad,length,m,48)
+   for j in range(4):cyl((x,y,h+.63+j*.097),.4,.046,rim,48,.327)
+   cyl((x,y,h+1.172),.494,.115,rim,48,.112)
+   for a,t in circle(12):cyl((x+.407*a,y+.407*t,h+.585),.021,.057,dark,6)
 
 def stairs(x,y,r,z,h,a):
  # 弧形检修梯
@@ -191,21 +222,19 @@ def grounds():
  group('绿篱、路灯和厂区围墙')
  grass=mat('草甸','77763b',weather=.58,scale=.58)
  for x,y,w,d in [(-159,11,5,202),(-140,11,5,157),(0,-102,321,17),(-17,-70,24,18),(3,189,128,4),(164,30,21,229),(63,146,6,25),(49,142,10,14),(107,152,38,3),(106,161,27,6)]:
-  b(x,y,.041,w,d,.14,grass)
+  verge(x,y,w,d,grass)
   for k in range(int(max(w,d)/6)):
    q=k*6+3-max(w,d)/2
    tree(x+(w>d)*q,y+(w<d)*q,R.uniform(2.3,6.8),k)
  for x in (-163,172):
-  b(x,36,1.24,.29,298,2.52,'beb6a4')
-  for i in range(60):b(x,-112+5*i,1.34,.52,.51,2.72,wall)
- b(3,-111,1.26,334,.26,2.54,wall)
+  wall_run(x,36,298,.29,True,range(-148,148,5),'beb6a4')
+ wall_run(3,-111,334,.26,False,range(-162,167,17),wall)
+ from streetlight import road as street
  for x in range(-159,170,17):
   for y in (-80,97):
    if -147<x<-15 and y>0:continue
-   cyl((x,y,4.1),.097,8.18,steel,8);rod((x,y,8),(x,y-1.7,8.7),.076,steel)
-   b(x,y-1.75,8.65,.43,.94,.16,wall)
+   street(x,y,x,y-1.75,8.57,foot=-.025)
    lamps.append(('道路',x,y-1.75,8.57))
-  b(x,-111,1.45,.45,.55,2.9,wall)
  group('北区 · 化水、配电与辅助建筑')
  # 38、48 号原片两只罐顶交会于东侧围墙内，原先白楼前的空地留出
  for x,y in [(151,173.4),(151,190.2)]:
@@ -237,21 +266,15 @@ def grounds():
   b(78,y,3.14,.42,.42,6.33,steel);b(78,y,6.1,3.9,.39,.39,steel)
 def detail():
  group('吊装区与道路设施')
- # 转运区标线、井盖、货车和路缘绿化
- for y in range(-9,40,4):
-  for x in [-42.62,-30.96]:
-   b(x,y,.092,.39,3.97,.17,'a29d95')
-   if (y+72)%16==0:
-    for k in range(10):b(x-.3,y+k*.06,.195,.53,.036,.025,black)
+ # 路缘石由弯道模块连续生成，进出口留通道，汇水口沿机动车道内沿放置。
+ for y in (3,19,35):
+  for s in S:grate(-36.8+s*5.416,y,.052,.761,.404,True)
  for y in range(-70,38,19):
-  cyl((-36.2,y,.077),.32,.033,'383735',24)
-  b(-31.7,y,.45,1.34,.59,.78,'aaa8a4')
- for y in (91,110):
-  for x in (-47,-30):
-   if y==91:
-    for a in (0,1.07,2.14):
-     cyl((x+a,y,.46),.095,.91,'d59d32',10)
-     for z in (.31,.76):cyl((x+a,y,z),.098,.12,black,10)
+  cover(-36.2,y,.052,.32,.38*sin(y))
+  # 检修柜退到路缘外，弯道在负 Y 段借用与道路相同的偏移。
+  cabinet(-30.32+min(y,0)*1.2/81,y,-.025)
+ for x in (-47,-30):
+  for a in (0,1.07,2.14):bollard(x+a,91,.054 if x==-30 else -.025)
  # 低位密集配管和雨棚
  group('机组连接 · 高架母管')
  for x in (50,):

@@ -5,6 +5,7 @@ from stack import ring,shell
 from boilers import rail
 from math import atan2
 from random import Random
+from roadside import cover,grate,verge
 R=Random(107);S=(-1,1)
 steel='929496';plate='b4b2ab';iron='565653';charcoal='393b3c';gold='e8b34e'
 def roads():
@@ -37,11 +38,15 @@ def roads():
     strip(j,j+1,t-.29,t+.29,.053,worn)
    if (j>90 or 75<j<85 or -54<j<-41 or -10<j<1):continue
    d=s*5.85
-   strip(j,j+1,d-.17,d+.17,.188,'b3a9a1')
-   for m in (-.17,.17):
-    x=d+m
-    mesh([point(i,x,h) for i,h in [(j,.03),(j+1,.03),(j+1,.188),(j,.188)]],[(0,1,2,3)],'a39b94')
-   if j>35:strip(j,j+1,d-.16,d+.16,.195,'bdb5ab' if j%2 else '9c968d')
+   # 开口端封边，路口最后几段逐渐放坡到可通行高度。
+   def profile(i):
+    offset=min(abs(i-u) for u in (-81,-53,-41,-9,1,76,85,91))
+    z=.079+.109*min(1.,offset/1.7)
+    return [point(i,d+t,h) for t,h in ((-.17,-.021),(.17,-.021),(.17,z-.016),(.153,z),(-.153,z),(-.17,z-.016))]
+   verts=profile(j+.003)+profile(j+.997)
+   faces=[(k,k+6,(k+1)%6+6,(k+1)%6) for k in range(6)]
+   faces.extend([tuple(range(6)),tuple(range(11,5,-1))])
+   mesh(verts,faces,mat('混凝土 · 道缘石','b3a9a1' if j%7 else '9f968c',.02,.83,.36,1.74))
   if j<85 and j not in (36,37,38):strip(j,j+1,-.108,.108,.06,ochre)
  # 路口外展弧和轮印
  for s in S:
@@ -73,9 +78,7 @@ def roads():
    if j==0:continue
    B(b,y,.124,.25,4.75,.24,'b8b3a7')
    B(b-s*.387,y,.061,.288,4.76,.012,'a39c95')
-   if j%3==0:
-    B(b-s*.38,y,.075,.34,.59,.025,'494549')
-    for u in range(8):B(b-s*.38,y-.27+u*.069,.09,.36,.027,.014,steel)
+   if j%3==0:grate(b-s*.38,y,.067,.59,.34,True)
  # 实拍十字口西面横道与北面横道跨越不同宽度的路幅
  for x,y,h,count,span,length in [(-40.8,105,0,14,11.55,3.1),(-12.3,105,0,9,7.2,3),(-134,105,0,13,10,3),(140,105,0,13,10,3),(-27.8,116,1,15,13.4,3.85),(-36.8,37.8,1,13,11,2.36)]:
   for j in range(count):
@@ -92,17 +95,13 @@ def roads():
   tip=x+1.75*direction
   mesh([(tip,y,.085),(tip-1.38*direction,y+.55,.085),(tip-1.08*direction,y,.085),(tip-1.38*direction,y-.55,.085)],[(0,1,2,3)],chalk)
  for x,y in [(-34,94),(-22.9,122),(-32.3,147),(-32.15,73),(-65,109.18),(-14.01,100.43),(-39,49),(-38.78,-4.41),(11.74,109.6),(112,108.9)]:
-  cyl((x,y,.064),.462,.026,'665e56',32)
-  cyl((x,y,.078),.339,.029,'504c47',30)
-  ring(x,y,.095,.372,.023,'887968',24)
-  for j in range(-3,4):B(x+j*.074,y,.095,.032,.485-.012*j*j,.018,'6a6157')
+  cover(x,y,.066 if -33.5<x<-13 and 99.5<=y<=110.5 else .054,.407,.74*sin(y))
  for x in (-127,-106,-88,-54,-46,-3,37,56,80,112):
   for s in S:
    y=105+s*5.18
-   B(x,y,.074,.876,.409,.041,'4a4944')
-   for k in range(11):B(x+k*.073-.359,y,.104,.029,.406,.035,'8d8578')
+   grate(x,y,.05 if x<-33 else .052)
  for x,y,w,d in [(-18.5,150,4.9,64),(33,114,46,3.5),(52,147,14,12),(-36.17,151,2.29,64),(5,98,23,1.9),(66,131,4.1,38)]:
-  B(x,y,.07,w,d,.17,grass)
+  verge(x,y,w,d,grass,.155)
   for j in range(int(max(w,d)*1.25)):
    u=R.uniform(-.42,.42);t=R.uniform(-.48,.48)
    tree(x+w*u,y+d*t,R.uniform(.57,1.59),j)
@@ -119,14 +118,12 @@ def roads():
   x,y=R.uniform(-13,-5),R.uniform(90,98)
   tree(x,y,R.uniform(.74,2.69),j)
  for x,y in [(-45.4,113.25),(-36.3,143),(-18.5,127),(-18.5,162),(-43.45,43.9),(-32,22),(-31,-20),(-32,-57),(58,113),(60,141),(65,163),(108,130)]:
-  cyl((x,y,3.48),.092,6.96,steel,10,.06)
-  rod((x,y,6.92),(x-1.32,y,7.4),.054,steel)
-  B(x-1.55,y,7.4,.75,.32,.12,'ddd7d0')
+  from streetlight import road as street
+  street(x,y,x-1.55,y,7.34,foot=.13 if y>112 and x<-35 else .052)
   lamps.append(('道路',x-1.55,y,7.34))
  for i in range(10):
   x=R.uniform(-147,-49)
-  cyl((x,108,.065),.34,.02,'4c4b48',24)
-  ring(x,108,.08,.275,.021,steel,14)
+  cover(x,108,.049,.311,cos(x))
 def ducts():
  group('高架配管 · 水汽、回水与仪表桥架')
  for j,x in enumerate([-11.95,-11.37,-10.8,-10.22,-9.83,-9.56]):

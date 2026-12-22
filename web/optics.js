@@ -77,7 +77,7 @@ fn occlusion(uv:vec2f,z:f32,px:vec2f)->f32{
 }
 fn drizzle(coord:vec2f,speed:f32)->f32{
  var r=coord*900./c.display.y;
- r.x+=.205*r.y;
+ r.x-=c.wind.w*r.y;
  let x=floor(r.x/4.5);
  r.y-=speed*c.light.x+hash(vec2f(0,x))*700.;
  let id=floor(r/vec2f(4.5,42.));
@@ -118,6 +118,11 @@ fn srgb(v:vec3f)->vec3f{
    off=mat2x2f(-.738,.675,-.675,-.738)*off;
  }
  rgb+=bloom;
+ if(c.stack.w>0.){
+   let alpha=plume(c.eye.xyz,rayUV(uv),z,c.stack,c.wind,c.light.x,c.weather.z,c.weather.w);
+   let steam=mix(c.amb.rgb*.24,vec3f(1.26,1.29,1.32)+.21*c.beam.rgb,c.amb.w);
+   rgb=mix(rgb,steam,alpha);
+ }
  if(c.weather.w>.002){
    let drop=drizzle(i.clip.xy,630.)+.6*drizzle(i.clip.xy*1.61+57.,402.);
    rgb+=vec3f(.58,.71,.83)*drop*c.weather.w*.32*(.27+c.amb.w);

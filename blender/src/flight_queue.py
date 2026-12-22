@@ -4,7 +4,7 @@ import os,sys,msvcrt,subprocess,time,json,traceback,re,ctypes,shutil
 from hashlib import file_digest
 sys.dont_write_bytecode=True
 from master_queue import child_env,executable,replace
-from flight_render import ROOT,PROJECT,VIDEO,BASE,JOB,FRAMES,COUNT,STOP
+from flight_render import ROOT,PROJECT,VIDEO,JOB,FRAMES,COUNT,STOP
 from flight_check import inspect,frame_path
 from flight_status import STAGES,encoding_stage,publish
 LOG=JOB/'queue.log'
@@ -125,7 +125,7 @@ class Queue:
         with PROJECT.open('rb') as fp:
             digest=file_digest(fp,'sha256').hexdigest()
         if path.exists() and digest!=path.read_text('ascii').strip() and any(FRAMES.glob('????.png')):
-            raise RuntimeError('工程已变化。请保留现有帧，另存整个 production_coast 目录后再启动新批次。')
+            raise RuntimeError('工程已变化。请保留现有帧，另存整个 production 目录后再启动新批次。')
         replace(path,digest)
 
     def execute(self):
@@ -133,7 +133,7 @@ class Queue:
         self.scan()
         failures=0
         while len(self.done)<COUNT and not STOP.exists():
-            src=PROJECT if PROJECT.is_file() else BASE
+            src=PROJECT
             cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec',str(src.relative_to(ROOT)),
                  '--python-exit-code','5','-P','src/flight_render.py','--','--resume']
             before=len(self.done)

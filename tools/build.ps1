@@ -25,13 +25,13 @@ try {
         $Python = (Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
         $argsBuild.Python = $Python
     }
-    Write-Host '1/2  生成静态场景和山海动画，回读检查'
+    Write-Host '1/2  生成潮南热电厂主工程，回读机位、天气与动画'
     & ./blender/rebuild.ps1 @argsBuild
     if ($LASTEXITCODE -ne 0) { throw 'Blender 生成失败' }
     Write-Host '2/2  导出漫游、分区模型、部署目录和离线包'
     & $Python -B -X utf8 tools/web/web_sync.py --zip
     if ($LASTEXITCODE -ne 0) { throw '网页导出失败' }
-    foreach ($file in @('blender/潮南热电厂.blend','blender/潮南漫游_从清晨到入夜_4K30_HDR10_山海修订版.blend',
+    foreach ($file in @('blender/潮南热电厂.blend',
                        'web/assets/version.js','output/site/index.html','output/site/assets/mobile.js','output/web/潮南热电厂_网页漫游.zip')) {
         if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-Item -LiteralPath $file).Length -le 0) {
             throw "未生成 $file"

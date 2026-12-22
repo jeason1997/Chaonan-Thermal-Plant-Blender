@@ -10,19 +10,19 @@ S=(-1,1)
 
 
 def van(x,y,swap=False):
+    from parked_cars import parked
     tone=r.choice(('b0aba4','f3eee7','77443b','4d5862','424549'))
-    def block(u,v,z,w,d,h,c):
-        if swap:box((x+v,y+u,z),(d,w,h),c)
-        else:box((x+u,y+v,z),(w,d,h),c)
-    block(0,0,.57,4.62,1.92,.74,tone)
-    block(-.24,0,1.17,3.12,1.76,.59,ink)
-    block(-.34,0,1.48,2.87,1.79,.12,tone)
-    for i in S:
-        block(0,.87*i,1.22,.14,.13,.58,tone)
-        block(2.34,.64*i,.68,.09,.52,.22,edge)
-        block(-2.32,.65*i,.68,.08,.41,.22,'ad4734')
-        for j in S:
-            block(1.48*i,.95*j,.31,.62,.23,.55,ink)
+    # 贴近池岸和泵房的车避开门前台阶、沿石，横向车道避开管廊支柱与路面标线。
+    if swap:
+        if x==19:
+            x=19.35
+            if y<-244:y=-251
+        elif x==5 and y<-183:x=4.65
+    else:
+        if x==-90 and y<-350:x=-96
+        if x==141 and y>-350:x=139
+        y-=.18
+    parked(x,y,-.086 if swap else -.075,tone,mpv=True,north=swap)
 
 
 def pump(x,y,z,k):
@@ -85,11 +85,10 @@ def treatment():
         for x in (-109,-42,73,180,267):
             for u in (-18,18):
                 tree(x+u,v-1.8,r.uniform(3.,6.2),int(x+u))
+    from streetlight import road
     for v in (-308,-383,-228):
         for X in range(-129,300,24):
-            cyl((X,v,3.4),.128,7.3,steel,6)
-            rod((X,v,6.85),(X,v+1.69,7.55),.093,steel,5)
-            box((X,v+1.58,7.49),(.39,1.04,.2),'c4baa3')
+            road(X,v,X,v+1.58,7.39,foot=-.11,blank=True)
 
 
 def build():

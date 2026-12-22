@@ -56,6 +56,14 @@ def main():
     assert any(dev.use for dev in pref.devices),'本机批渲路径需要 OptiX'
     sc.cycles.device='GPU'
     ui.apply(sc.objects[ui.NAME],'day')
+    if sc.get('统一工程版本'):
+        ui.output(sc,False)
+        for name in ('烟囱 · 凝结与卷吸','海风 · 层积云'):
+            # 这个预览使用自定义平铺镜头，跳过不支持的体积积分域。
+            obj=sc.objects.get(name)
+            if obj:
+                obj.hide_set(True)
+                obj.hide_render=True
     sc.timeline_markers.clear()
     sc.animation_data_clear()
     sc.frame_set(1)

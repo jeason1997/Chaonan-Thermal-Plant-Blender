@@ -106,15 +106,17 @@ def export_route(sc, dest):
             print('网页航线提示', msg, flush=True)
             warned.add(msg)
 
-    camera = sc.camera
+    # 试拍时临时切到固定观察机位，不应把网页 150 秒航线变成静帧。
+    track = sc.objects.get(ui.TRACK) if sc.get('统一工程版本') else None
+    camera = sc.objects.get(sc.get('原航线相机','')) or sc.camera
     if camera is None or camera.type != 'CAMERA':
         raise ValueError('网页航线需要工程中存在活动相机。')
     if camera.data.type != 'PERSP':
         warn('网页使用透视投影，非透视相机将沿用当前焦距。')
     world = _transform(camera, warn, sc.frame_current_final)
     optical = _reader(camera.data, warn)
-    scene = _reader(sc, warn)
-    control = sc.objects.get(ui.NAME)
+    scene = None if track else _reader(sc, warn)
+    control = track or sc.objects.get(ui.NAME)
     weather = _reader(control, warn)
     fps = sc.render.fps / sc.render.fps_base
     if abs((sc.frame_end - sc.frame_start + 1) / fps - 150) > .01:
@@ -147,13 +149,15 @@ def export_route(sc, dest):
             prop(frame, k, values[j]) for k, j in
             ((ui.HOUR, 0), (ui.CLOUD, 1), (ui.HAZE, 2), (ui.WET, 3), (ui.LAMPS, 4), (ui.RAIN, 6))
         )
-        if prop(frame, ui.AUTO, False) >= .5:
+        if not track and prop(frame, ui.AUTO, False) >= .5:
             period = max(24., prop(frame, ui.PERIOD, 720))
             hour += (frame - 1) * 24 / period
         if route:
             # 过午夜也保持插值连续，播放器显示时再对 24 小时取余。
             hour = route[-1][6] + (hour - route[-1][6] + 12.) % 24. - 12.
-        delta = scene(frame, 'view_settings.exposure', sc.view_settings.exposure) - .24
+        exposure = (prop(frame, ui.EXPOSURE, values[5]+.24) if track else
+                    scene(frame, 'view_settings.exposure', sc.view_settings.exposure))
+        delta = exposure - .24
         row = [x, y, z, yaw, pitch, lens, hour, cloud, haze, wet, lamps, delta, rain]
         route.append([round(float(v), 5) for v in row])
     data = json.dumps(route, allow_nan=False, separators=(',', ':'))

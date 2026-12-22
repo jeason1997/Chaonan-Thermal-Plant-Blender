@@ -5,6 +5,9 @@ ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT/'tmp/tour/sampling'
 BASE.mkdir(exist_ok=True,parents=True)
 scene=bpy.context.scene
+sys.path.insert(0,str(ROOT/'src'))
+from render_master import prepare_batch
+prepare_batch(scene)
 c=scene.cycles
 r=scene.render
 prefs=bpy.context.preferences.addons['cycles'].preferences

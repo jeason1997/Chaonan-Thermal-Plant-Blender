@@ -1,11 +1,99 @@
 // 所有光照和雾色运算均在线性空间内进行。阴影按近景和厂区分为两级。
 'use strict';
 window.CN_SHADER=(()=>{
+// 两种后端共用风场和水汽的几何、密度公式。只把类型声明和函数签名按语言展开。
+function environment(gpu){
+ const float=gpu?'f32':'float',v2=gpu?'vec2f':'vec2',v3=gpu?'vec3f':'vec3',v4=gpu?'vec4f':'vec4';
+ const F=gpu?'let':'float',V=gpu?'let':'vec2',P=gpu?'let':'vec3',M=gpu?'var':'float',I=gpu?'var':'int';
+ function signature(type,name,args){
+   const params=Object.entries(args).map(([arg,t])=>gpu?arg+':'+t:t+' '+arg).join(',');
+   return gpu?'fn '+name+'('+params+')->'+type:type+' '+name+'('+params+')';
+ }
+ const tree=`
+ ${signature(v2,'crown',{baseXY:v2,breeze:v4,travel:v4,clock:float})}{
+   ${F} seed=dot(baseXY,${v2}(.37,.43));
+   ${F} gust=sin(dot(baseXY-travel.xy,${v2}(.132,.093))+clock*1.3);
+   ${F} sway=sin(seed+clock*2.82)+.32*sin(3.41*seed+clock*5.1);
+   ${V} side=${v2}(-breeze.y,breeze.x);
+   return (breeze.xy*(.87+.42*gust+.41*sway)+side*.36*sway)*breeze.z*.0034*travel.z;
+ }`;
+ const water=`
+ ${signature(v3,'windWaves',{xy:v2,breeze:v4,travel:v4})}{
+   ${V} dir=breeze.xy;
+   ${V} axis=${v2}(dot(xy,dir),dot(xy,${v2}(-dir.y,dir.x)));
+   ${F} drift=dot(travel.xy,dir);
+   ${F} wave=noise(axis*${v2}(.51,.18)-${v2}(.052*drift,0.));
+   ${F} chop=noise(axis*${v2}(2.15,.38)-${v2}(.093*drift,.009*drift));
+   ${F} grain=noise(axis*${v2}(5.4,2.6)-${v2}(.25*drift,0.));
+   return clamp(${v3}(.5)+(${v3}(wave,chop,grain)-${v3}(.5))*min(1.45,breeze.z/5.5)*travel.w,${v3}(0.),${v3}(1.));
+ }`;
+ // 云底随仰角收敛，避免近地平线的采样被挤成一条线。远处分层降低对比度。
+ const sky=`
+ ${signature(v2,'cloudLayer',{camera:v3,ray:v3,travel:v2,coverage:float,amount:float})}{
+   ${F} dz=665.-camera.z;
+   if(dz*ray.z<=0. || abs(ray.z)<.025 || amount<=0.){return ${v2}(0.);}
+   ${F} horizon=abs(dz)/(.265+.735*abs(ray.z));
+   ${V} p=(camera.xy+ray.xy*horizon-travel*1.86)*.0027+${v2}(.65,1.3);
+   ${F} broad=noise(p*.53);
+   ${F} puff=noise(p*1.73+${v2}(12.7,3.1));
+   ${F} wisps=noise(p*5.3)+.45*noise(p*14.5)+.2*noise(p*41.);
+   ${F} mass=broad*.44+puff*.35+wisps*.13;
+   ${F} edge=.714-.416*coverage;
+   ${F} opacity=smoothstep(edge-.064,edge+.059,mass)*smoothstep(.035,.215,abs(ray.z));
+   return ${v2}(min(.985,opacity*amount),clamp(.63*puff+.22*wisps+.17*broad,0.,1.));
+ }`;
+ // 以筒口为原点，在烟羽的局部坐标盒内积分。深度缓冲截断被楼房、山脊或树木挡住的部分。
+ const steam=`
+ ${signature(float,'plume',{camera:v3,ray:v3,limit:float,vent:v4,breeze:v4,clock:float,humidity:float,shower:float})}{
+   ${P} delta=camera-vent.xyz;
+   ${V} side=${v2}(-breeze.y,breeze.x);
+   ${P} ro=${v3}(dot(delta.xy,breeze.xy),dot(delta.xy,side),delta.z);
+   ${P} rd=${v3}(dot(ray.xy,breeze.xy),dot(ray.xy,side),ray.z);
+   ${P} inv=${v3}(1.)/(rd+${v3}(.0000001));
+   ${P} a=(${v3}(-24.,-25.,.2)-ro)*inv;
+   ${P} b=(${v3}(126.,25.,130.)-ro)*inv;
+   ${P} lo=min(a,b);
+   ${P} hi=max(a,b);
+   ${F} begin=max(0.,max(lo.z,max(lo.x,lo.y)));
+   ${F} end=min(limit,min(hi.z,min(hi.x,hi.y)));
+   if(begin>=end || begin>2800.){return 0.;}
+   // 浅角度穿过水汽时细分采样，让卷吸边缘平滑过渡。
+   ${F} width=(end-begin)/64.;
+   ${F} bend=breeze.z*.0042;
+   ${M} depthSum=0.;
+   for(${I} k=0;k<64;k++){
+     ${P} p=ro+rd*(begin+(${float}(k)+.5)*width);
+     ${F} s=p.x+p.z;
+     if(s<.3 || s>119.){continue;}
+     ${F} u=1./(1.+s*bend);
+     ${F} crossDist=(s*u-p.z)/max(.705,length(${v2}(u*u,1.-u*u)));
+     ${F} radius=1.99+.142*s;
+     if(abs(crossDist)>radius*1.82 || abs(p.y)>radius*1.82){continue;}
+     ${F} phase=s-clock*(6.6+.22*breeze.z);
+     ${V} radial=${v2}(crossDist,p.y);
+     ${V} parcel=${v2}(phase*.045+crossDist*.018,p.y*.059+phase*.012);
+     ${V} core=${v2}(noise(parcel),noise(parcel.yx+${v2}(41.,17.)))-${v2}(.5);
+     ${V} warp=radial*.069+${v2}(phase*.023,-phase*.037)+core;
+     ${V} swirl=core*.89+${v2}(noise(warp),noise(warp.yx+${v2}(17.)))-${v2}(.5);
+     ${F} grown=smoothstep(1.,24.,s);
+     ${V} tuft=warp*2.36+swirl*.83+parcel.yx;
+     ${F} curls=noise(tuft)+.47*noise(tuft*2.43)-.735;
+     ${F} d=length(radial/radius+swirl*grown*.99)+curls*grown*.77;
+     ${F} mask=(1.-smoothstep(.16,1.15,d))*smoothstep(.15,3.65,s)*(1.-smoothstep(21.,74.+humidity*23.+shower*16.,s));
+     depthSum+=mask*max(.09,.82+swirl.x*.74-curls*.82)/(1.+.056*s);
+   }
+   ${F} strength=vent.w*(.157+.126*humidity+.032*shower);
+   return (1.-exp(-strength*depthSum*width*length(rd)))*exp(-.00072*begin);
+ }`;
+ return {tree,water,sky,steam};
+}
+const wg=environment(true);
 const common=`
 struct Scene{
  vp:mat4x4f, nearShadow:mat4x4f, farShadow:mat4x4f,
  eye:vec4f, right:vec4f, up:vec4f, front:vec4f, sun:vec4f, amb:vec4f, beam:vec4f,
  low:vec4f, high:vec4f, weather:vec4f, light:vec4f, display:vec4f, fx:vec4f,
+ wind:vec4f, flow:vec4f, stack:vec4f, layers:vec4f,
 }
 @group(0) @binding(0) var<uniform> c: Scene;
 fn sat(x:f32)->f32{return clamp(x,0.,1.);}
@@ -20,6 +108,10 @@ fn noise(p:vec2f)->f32{
  return mix(mix(hash(a),hash(a+vec2f(1,0)),w.x),mix(hash(a+vec2f(0,1)),hash(a+1.),w.x),w.y);
 }
 struct Quad{@builtin(position) clip:vec4f,@location(0) uv:vec2f}
+${wg.tree}
+${wg.water}
+${wg.sky}
+${wg.steam}
 @vertex fn fullscreen(@builtin(vertex_index)i:u32)->Quad{
  let xy=vec2f(f32((i<<1u)&2u),f32(i&2u));
  return Quad(vec4f(xy*2.-1.,0.,1.),vec2f(xy.x,1.-xy.y));
@@ -67,24 +159,29 @@ fn air(ray:vec3f)->vec3f{
 fn dome(r:vec3f)->vec3f{
  let elevation=max(0.,r.z);
  let u=atan2(r.y,r.x)*.15915494-atan2(c.sun.y,c.sun.x)*.15915494;
- let tx=vec2f(.58154+u+c.light.x*.00025,.5-asin(elevation)*.31831);
+ let tx=vec2f(.58154+u,.5-asin(elevation)*.31831);
  let sky=textureSampleLevel(skyTex,sam,vec2f(tx.x,clamp(tx.y,.002,.499)),.2).rgb;
  let v=smoothstep(.625,.925,lum(sky));
- let density=smoothstep(.33-.48*c.weather.x,.95-.51*c.weather.x,v);
+ let density=smoothstep(.45-.53*c.weather.x,1.-.56*c.weather.x,v);
  let bright=.81+1.24*v;
  let tint=mix(c.high.rgb*(.9+.39*v),c.low.rgb*bright,density);
  let bank=mix(vec3f(.55,.52,.61),vec3f(1.,1.,1.),v)*c.low.rgb*(.63+1.31*v);
  let cloudy=mix(tint,bank,sat(.75*c.weather.x+.69*(1.-c.amb.w)+.41*c.weather.z));
  let f=1.-exp(-14.*elevation);
  let scatter=air(r);
- return mix(scatter*(1.05+.42*c.amb.w),cloudy*(.92+.34*v),f);
+ let clear=mix(c.high.rgb*vec3f(.54,.84,1.07),c.low.rgb,exp(-9.5*elevation));
+ let base=mix(clear,cloudy*(.92+.34*v),sat(.065+.67*c.weather.x+.68*(1.-c.amb.w)));
+ return mix(scatter*(1.01+.12*c.amb.w),base,f);
 }
 @fragment fn sky(i:Quad)->@location(0) vec4f{
  let r=normalize(rayUV(i.uv));let sunDist=length(c.sun.xyz-r);
- var rgb=dome(r);
+ let clouds=cloudLayer(c.eye.xyz,r,c.flow.xy,c.weather.x,c.layers.x);
+ let sunEdge=pow(sat(dot(c.sun.xyz,r)),8.);
+ let tint=mix(c.low.rgb*.36,vec3f(1.67,1.6,1.49),c.amb.w);
+ var rgb=mix(dome(r),tint*(.56+.49*clouds.y+sunEdge*.3)*(1.-.54*c.weather.x),clouds.x);
  let disc=1.-smoothstep(.0044,.0068,sunDist);
  let fall=exp(-sunDist*15.);
- rgb+=c.beam.rgb*(.44*fall+.94*exp(-sunDist*58.)+24.*disc);
+ rgb+=c.beam.rgb*(.44*fall+.94*exp(-sunDist*58.)+24.*disc)*(1.-clouds.x*.94);
  let stars=hash(floor(r.xy*960./max(.18,r.z+.3)));
  rgb+=smoothstep(.99955,1.,stars)*.39*smoothstep(.13,.56,r.z)*(1.-c.weather.x)*c.light.y;
  return vec4f(rgb,0.);
@@ -155,6 +252,19 @@ fn line(x:f32,width:f32,h:f32)->f32{
    rough=.78;
  }else if(k>=32){
    albedo=textureSampleGrad(imported,sam,coord,k-32,du,dv).rgb;
+ }else if(k==24){
+   // 车漆只在底边积灰，保留清漆的掠射高光。
+   let dust=(1.-smoothstep(.21,1.51,p.z))*(.036+.083*noise(uv*vec2f(6.7,1.8)));
+   albedo=mix(albedo,vec3f(.44,.395,.357),dust);
+   rough=.268+.052*variation+.48*dust-.06*wet;shine=.061;
+ }else if(k==25){
+   albedo=mix(albedo,vec3f(.067,.124,.142),.78);
+   rough=.135;shine=.118;
+ }else if(k==26){
+   rough=.76-.09*wet;shine=.021;
+   albedo*=.965+.057*noise(uv*41.)*detail;
+ }else if(k==27){
+   rough=.24;shine=.066;
  }else if(glass){
    let pane=hash(floor(uv*vec2f(.8,.48)));
    albedo=mix(albedo,vec3f(.17,.24,.30),.55);
@@ -170,15 +280,12 @@ fn line(x:f32,width:f32,h:f32)->f32{
     local+=tint*(.22+1.55*room)*(.53+.47*pane)*blind*night;
    }
  }else if(water){
-   let drift=vec2f(.22,.035)*c.light.x;
-   let axis=vec2f(p.x-.42*p.y,p.y);
-   let wave=noise(axis*vec2f(.51,.18)+drift);
-   let chop=noise(axis*vec2f(2.15,.38)+drift*1.49);
-   let grain=noise(axis*vec2f(5.4,2.6)+drift);
+   let ripple=windWaves(p.xy,c.wind,c.flow);
+   let wave=ripple.x;let chop=ripple.y;let grain=ripple.z;
    let sand=1374.+.442*clamp(p.y,-415.,1690.)+.26*clamp(p.y+415.,-1390.,0.)+15.*sin(p.y/136.)+4.*sin(p.y/56.)+1.2*cos(p.y*.13);
    let near=1.-smoothstep(4.,160.,p.x-sand);
    let foam=smoothstep(.62,.84,.44*wave+.39*chop+.17*grain+select(0.,.104,surf))*near;
-   N=normalize(N+vec3f(.17*(chop-.5),.26*(wave-.5),0.));
+   N=normalize(N+vec3f(c.wind.xy*(chop-.5)*.21+vec2f(-c.wind.y,c.wind.x)*(wave-.5)*.23,0.));
    albedo=mix(vec3f(.085,.239,.325),vec3f(.195,.452,.458),near*(.5+wave*.42));
    albedo=mix(albedo,vec3f(.72,.75,.74),foam);
    shine=.082;rough=.23;reflection=0.;
@@ -274,6 +381,8 @@ fn line(x:f32,width:f32,h:f32)->f32{
  color+=env*(.07+.39*max(0.,R.z))*fres*sq(1.-rough);
  color+=shade*c.beam.rgb*min(13.,spec)*smoothstep(-.03,.18,diffuse);
  if(glass){color+=env*(.082+.39*grazing)*smoothstep(-.17,.28,R.z)*(.44+.56*variation);}
+ if(k==25){color+=env*(.026+.22*grazing)*smoothstep(-.18,.51,R.z);}
+ if(k==24){color+=env*(.014+.086*grazing)*smoothstep(-.17,.38,R.z);}
  if(water){color+=env*(.09+.15*grazing);}
  if(night>.001&&dist<480.){
    let grid=vec2i(floor(p.xy/14.))+vec2i(192);
@@ -294,7 +403,7 @@ fn line(x:f32,width:f32,h:f32)->f32{
  }
  if(k>=2&&k<=4){
    let warm=select(vec3f(1.,.64,.29),vec3f(.68,.84,1.),k==3);
-   local+=night*select(warm*7.3,vec3f(7.6,.065,.015),k==4);
+   local+=night*select(warm*7.3,vec3f(7.6,.065,.015)*c.layers.y,k==4);
  }
  color+=local;
  let mtn=select(1.,1.-(.33+.39*c.weather.x)*(1.-exp(-max(0.,p.z)*.017)),k==17);
@@ -315,7 +424,8 @@ struct Plant{@builtin(position) clip:vec4f,@location(0) p:vec3f,@location(1) uvh
  let tc=points[v];
  let flip=select(1.,-1.,(id&1u)==0u);
  let up=mix(vec3f(0.,0.,1.),c.up.xyz,smoothstep(.25,.94,-c.front.z)*.8);
- let p=tree.pw.xyz+c.right.xyz*(tc.x-.5)*tree.pw.w*flip+up*h*tc.y;
+ let bend=crown(tree.pw.xy,c.wind,c.flow,c.light.x);
+ let p=tree.pw.xyz+c.right.xyz*(tc.x-.5)*tree.pw.w*flip+(up+vec3f(bend,0.))*h*tc.y;
  let q=c.vp*vec4f(p,1.);
  let uv=(vec2f(f32(idx%4u),f32(idx/4u))+.004+vec2f(tc.x,1.-tc.y)*.992)*.25;
  return Plant(q+vec4f(c.fx.yz*q.w,0.,0.),p,vec4f(uv,tc.y,tree.attr.z));
@@ -343,7 +453,7 @@ struct Flare{@builtin(position) clip:vec4f,@location(0) p:vec2f,@location(1) tin
  let radius=clamp((.74+sqrt(l.pos.w)*.041)*c.display.x*.5/c.right.w/max(.1,far),c.display.y*.011,c.display.y*.14);
  let shine=select(vec2f(radius),max(radius,c.display.y*.033)*vec2f(1.15,4.6),c.front.w<0.);
  q+=vec4f(r*shine*2.*q.w/c.display.xy,0.,0.);
- let tint=l.col.rgb*exp(-far*c.low.a)*c.light.y*min(1.,158./far)*(.75+sat(l.pos.w*.003));
+ let tint=l.col.rgb*exp(-far*c.low.a)*c.light.y*min(1.,158./far)*(.75+sat(l.pos.w*.003))*select(1.,c.layers.y,l.col.g<.15);
  return Flare(q,r,tint);
 }
 @fragment fn flareFS(i:Flare)->@location(0) vec4f{
@@ -353,5 +463,5 @@ struct Flare{@builtin(position) clip:vec4f,@location(0) p:vec2f,@location(1) tin
  return vec4f(i.tint*(12.*reflection*exp(-core*core*202.)+.26*exp(-d*7.)+.03*exp(-d*2.))*(1.-smoothstep(.63,1.,d)),0.);
 }
 `;
-return {scene,common};
+return {scene,common,gl:environment(false)};
 })();

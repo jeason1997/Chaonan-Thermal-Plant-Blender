@@ -13,7 +13,7 @@ STATE=JOB/'status.json'
 PAGE=ROOT/'漫游渲染进度.html'
 LOG=ROOT/'logs/漫游HDR10渲染.log'
 STOP=JOB/'暂停'
-PROJECT=ROOT/'潮南漫游_A_720p30_HDR10.blend'
+PROJECT=ROOT/'潮南热电厂.blend'
 COUNT=900
 HERO=(1,181,451,900)
 LOCK=JOB/'render.lock'
@@ -128,10 +128,9 @@ def run_frames(status,log):
         return
     if shutil.disk_usage(JOB).free<12*1024**3:
         raise RuntimeError('可用空间少于 12 GiB，保留现有帧')
-    source=PROJECT if PROJECT.is_file() else ROOT/'潮南热电厂.blend'
-    cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec','--debug-cycles',source.name,
+    cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec','--debug-cycles',PROJECT.name,
          '--python-exit-code','5','-P','src/render_master.py','--',
-         '--resume' if source==PROJECT else '--save','--frames',*map(str,picked)]
+         '--resume','--frames',*map(str,picked)]
     p=subprocess.Popen(cmd,cwd=ROOT,env=child_env(),creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS,
                        stdout=subprocess.PIPE,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL)
     status.pid=p.pid
@@ -191,6 +190,19 @@ def run_frames(status,log):
             p.wait()
         status.pid=None
 
+def check_source():
+    # 断点跟随同一份场景。同名文件保存过之后，不允许把两次建模结果拼成一部影片。
+    from hashlib import sha256
+    digest=sha256()
+    with PROJECT.open('rb') as source:
+        for block in iter(lambda:source.read(1<<20),b''):
+            digest.update(block)
+    stamp=JOB/'source.sha256'
+    key=digest.hexdigest()
+    if files() and (not stamp.exists() or stamp.read_text('ascii').strip()!=key):
+        raise RuntimeError('主工程已更改或旧帧缺少来源记录。请先归档 tmp/tour/hdr10，再开始新批次。')
+    replace(stamp,key)
+
 def main():
     os.chdir(ROOT)
     FRAMES.mkdir(exist_ok=True,parents=True)
@@ -205,6 +217,7 @@ def main():
         print(datetime.now(),'检查已有帧',file=log,flush=True)
         status=Status()
         try:
+            check_source()
             if '--continue' in sys.argv:
                 STOP.unlink(missing_ok=True)
             status.report('正在校验已完成帧',True)
@@ -215,6 +228,7 @@ def main():
                 return
             if len(status.done)!=COUNT:
                 raise RuntimeError('图像序列未完整写入，请检查日志')
+            check_source()
             status.report('正在编码和校验 HDR10',True)
             cmd=[sys.executable,'-B','src/encode_hdr10.py']
             subprocess.run(cmd,env=child_env(),cwd=ROOT,creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS,

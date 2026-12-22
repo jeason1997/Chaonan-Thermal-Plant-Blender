@@ -1,7 +1,7 @@
 """不计算场景光照和材质，仅输出 Blender 实体视图的连续镜头预演。"""
 from pathlib import Path
 from math import radians, cos, sin
-import sys
+import json,sys
 import bpy
 from mathutils import Vector
 
@@ -16,59 +16,6 @@ def place(cam,pose):
     cam.location=(x,y,z)
     cam.rotation_quaternion=Vector((cos(a)*cos(b),sin(a)*cos(b),sin(b))).to_track_quat('-Z','Y')
 
-def linked_camera(sc):
-    """单独存一份可拖动时间轴的演示工程，厂区模型仍引用原文件。"""
-    src=Path(bpy.data.filepath)
-    if src!=ROOT/'潮南热电厂.blend':
-        raise ValueError('请从本工程的潮南热电厂.blend 启动')
-    groups=[c.name for c in sc.collection.children if not c.hide_render]
-    loose=[o.name for o in sc.collection.objects if o.type not in {'CAMERA','LIGHT'} and not o.hide_render]
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    with bpy.data.libraries.load(str(src),link=True) as (_,dest):
-        dest.collections=groups
-        dest.objects=loose
-    sc=bpy.context.scene
-    for c in dest.collections:
-        sc.collection.children.link(c)
-    for o in dest.objects:
-        sc.collection.objects.link(o)
-    sc.name='沿街升空 · 镜头预演'
-    sc.world=bpy.data.worlds.new('视口底色')
-    cam=bpy.data.objects.new('街道至俯瞰',bpy.data.cameras.new('漫游镜头'))
-    sc.collection.objects.link(cam)
-    cam.data.clip_end=20000
-    cam.data.passepartout_alpha=1.
-    sc.sync_mode='FRAME_DROP'
-    return sc,cam
-
-def save_preview(sc,route):
-    for sec,name in [(0,ROUTES[route]),(5,'抬头升空'),(9,'拉开视野'),(JOIN,'共用环绕'),(28,'缓停')]:
-        sc.timeline_markers.new(name,frame=1+sec*FPS)
-    sc.frame_set(1)
-    for area in bpy.context.screen.areas:
-        if area.type!='VIEW_3D':
-            continue
-        space=area.spaces.active
-        space.clip_end=20000
-        space.overlay.show_overlays=False
-        space.shading.type='SOLID'
-        space.shading.color_type='MATERIAL'
-        space.shading.studio_light='paint.sl'
-        space.shading.background_type='WORLD'
-        space.shading.show_specular_highlight=False
-        space.shading.show_cavity=True
-        space.shading.cavity_type='WORLD'
-        space.region_3d.view_perspective='CAMERA'
-        space.region_3d.view_camera_zoom=15
-    sc.render.filepath='//tmp/tour/interactive/####'
-    # 使用相对链接，两个 blend 一起移动后仍能定位场景。
-    for lib in bpy.data.libraries:
-        lib.filepath=bpy.path.relpath(lib.filepath,start=str(ROOT))
-    prefs=bpy.context.preferences.filepaths
-    if hasattr(prefs,'file_preview_type'):
-        prefs.file_preview_type='NONE'
-    prefs.save_version=0
-    bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/f'潮南漫游_{ROUTES[route]}.blend'),relative_remap=False)
 
 def main():
     args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
@@ -82,11 +29,17 @@ def main():
     sc.timeline_markers.clear()
     sc.animation_data_clear()
     sc.frame_set(1)
-    linked='--camera' in args
-    if linked:
-        sc,cam=linked_camera(sc)
-    else:
-        cam=bpy.data.objects['步行 · 西侧厂道']
+    # 镜头只在内存中存在。单独导出轨迹沿用 --camera，避免复制整套场景。
+    camera_only='--camera' in args
+    cam=bpy.data.objects.new('街道至俯瞰',bpy.data.cameras.new('漫游镜头'))
+    sc.collection.objects.link(cam)
+    cam.data.clip_end=20000.
+    for name in ('烟囱 · 凝结与卷吸','海风 · 层积云'):
+        obj=sc.objects.get(name)
+        if obj:
+            # Workbench 不读取体积材质，要排除积分域的外壳和碰撞。
+            obj.hide_render=True
+            obj.hide_set(True)
     sc.camera=cam
     cam.data.lens=LENS
     cam.rotation_mode='QUATERNION'
@@ -97,7 +50,7 @@ def main():
     r.resolution_x=768
     r.resolution_y=432
     r.resolution_percentage=100
-    step=1 if linked else 2
+    step=1 if camera_only else 2
     r.fps=FPS//step
     r.fps_base=1
     r.film_transparent=False
@@ -105,6 +58,7 @@ def main():
     r.image_settings.color_mode='RGB'
     r.image_settings.color_depth='8'
     r.image_settings.compression=2
+    sc.display_settings.display_device='sRGB'
     sc.view_settings.view_transform='Standard'
     sc.view_settings.look='None'
     sc.view_settings.exposure=0
@@ -134,8 +88,8 @@ def main():
     s.show_object_outline=False
     s.background_type='WORLD'
     data=trajectory(route)
-    limit=JOIN if '--opening' in args and not linked else 30
-    if not linked:
+    limit=JOIN if '--opening' in args and not camera_only else 30
+    if not camera_only:
         bpy.context.view_layer.update()
         graph=bpy.context.evaluated_depsgraph_get()
         # 每四分之一秒沿运动方向检测实体，着重检查灯柱、管廊及货棚边缘。
@@ -157,8 +111,10 @@ def main():
             cam.keyframe_insert(key,frame=frame)
     sc.frame_start=1
     sc.frame_end=len(times)
-    if linked:
-        save_preview(sc,route)
+    if camera_only:
+        dest=folder/'camera.json'
+        dest.write_text(json.dumps(dict(fps=r.fps,lens=LENS,poses=[position(data,i).tolist() for i in times])),'utf8')
+        print('已导出相机轨迹',dest.relative_to(ROOT),flush=True)
         return
     r.filepath=str(folder/'####')
     print('实体视图预演',sc.statistics(bpy.context.view_layer),flush=True)

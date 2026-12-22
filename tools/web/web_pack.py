@@ -1,4 +1,4 @@
-"""把山海修订版三角网格分块，用浏览器内置 DEFLATE 解码，离线打开无需 HTTP。"""
+"""把主工程三角网格分块，用浏览器内置 DEFLATE 解码，离线打开无需 HTTP。"""
 import base64, json, zlib, io, sys, time
 from pathlib import Path
 from PIL import Image

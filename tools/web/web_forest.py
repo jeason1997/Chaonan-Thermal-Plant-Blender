@@ -1,4 +1,4 @@
-"""从山海工程读取树种和实例，CPU 投影真枝叶并打包成浏览器可离线加载的透明图集。"""
+"""从主工程读取树种和实例，CPU 投影真枝叶并打包成浏览器可离线加载的透明图集。"""
 from pathlib import Path
 import base64,io,json,os,sys,subprocess
 import numpy as np

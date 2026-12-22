@@ -1,7 +1,7 @@
 ﻿# 使用 Blender 后台构建。使用 -Setup 在本项目内准备贴图生成环境。
 param(
     [string]$Blender = $env:BLENDER,
-    [ValidateSet('scene','animation','all','build','check','render','audit','weather','walk','windows','facade','full')][string]$Task = 'scene',
+    [ValidateSet('scene','animation','motion','all','build','check','render','audit','weather','walk','windows','facade','full')][string]$Task = 'scene',
     [string[]]$Shots = @(0,9,17,26,31,38,48,53,58,64,69,75,78,79,80,82,"D1","D2","D3","D4","D5"),
     [ValidatePattern('^(?:[0-7]?[0-9]|8[0-2]|[Dd][1-5])$')][string]$View = '38',
     [string[]]$Presets = @(),
@@ -28,6 +28,10 @@ $Blender = (Resolve-Path -LiteralPath $Blender).Path
 if ($Python) { $Python = (Resolve-Path -LiteralPath $Python).Path }
 $localPython = Join-Path (Split-Path -Parent $Blender) '5.2/python/bin/python.exe'
 if ($Task -eq 'full') { $Setup = $true; $Rebake = $true }
+$scene = './潮南热电厂.blend'
+# 旧任务名仍可用，所有构建入口仅产生一个主工程。
+if ($Task -in 'motion','animation') { $Task = 'build' }
+$stage = './.潮南热电厂.writing.blend'
 if ($Setup -and -not $Python) {
     # 发行版可能精简了 venv 或 ensurepip。仅用可创建虚拟环境的解释器，不改动 Blender 安装。
     if (Test-Path -LiteralPath $localPython -PathType Leaf) {
@@ -51,8 +55,6 @@ try {
         [Environment]::SetEnvironmentVariable($key,$value,'Process')
     }
     $cmd = @('-b','--factory-startup','--disable-autoexec')
-    $scene = './潮南热电厂.blend'
-    $animation = './潮南漫游_从清晨到入夜_4K30_HDR10_山海修订版.blend'
     $venv = Join-Path $work 'scene-venv'
     $venvPython = Join-Path $venv 'Scripts/python.exe'
     if ($Task -in 'scene','build','all','full') {
@@ -90,28 +92,29 @@ try {
                 throw '贴图生成失败，请核对两张原片采样图和 requirements.txt 中的依赖。'
             }
         }
-        if (Test-Path -LiteralPath $scene) {
-            $name = 'tmp/原工程_' + (Get-Date -Format yyyyMMdd_HHmmss_fff) + '.blend'
-            Copy-Item -LiteralPath $scene -Destination $name
-            Write-Host "已备份至 $name"
-        }
+        $previous = if (Test-Path -LiteralPath $scene) { (Get-FileHash -LiteralPath $scene).Hash }
         & $Blender @cmd --python-exit-code 5 -P src/build.py
-        if ($LASTEXITCODE) { throw '构建失败' }
+        if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $stage -PathType Leaf)) { throw '生成失败，原工程保持不变。' }
     }
-    if ($Task -in 'scene','animation','all','check','build','full') {
-        if (-not (Test-Path -LiteralPath $scene -PathType Leaf)) { throw '请先使用 -Task scene 构建工程。' }
-        & $Blender @cmd $scene --python-exit-code 5 -P src/verify.py
-        if ($LASTEXITCODE) { throw '工程自检失败' }
-    }
-    if ($Task -in 'scene','animation') {
-        Write-Host '在内存中生成雨后材质、山海修订版天际线和 150 秒动画，跳过视频渲染。'
-        & $Blender @cmd $scene --python-exit-code 5 -P src/flight_render.py '--' '--build'
-        if ($LASTEXITCODE -or -not (Test-Path -LiteralPath $animation -PathType Leaf)) { throw '动画工程构建失败' }
-    }
-    if ($Task -in 'scene','animation' -or ($Task -eq 'check' -and (Test-Path -LiteralPath $animation -PathType Leaf))) {
-        & $Blender @cmd $animation --python-exit-code 5 -P src/flight_render.py '--' '--verify'
-        if ($LASTEXITCODE) { throw '动画工程回读失败' }
-        Write-Host "已验证动画工程 $( (Resolve-Path -LiteralPath $animation).Path )"
+    if ($Task -in 'scene','all','check','build','full') {
+        $check = if ($Task -eq 'check') { $scene } else { $stage }
+        if (-not (Test-Path -LiteralPath $check -PathType Leaf)) { throw '请先构建主工程。' }
+        & $Blender @cmd $check --python-exit-code 5 -P src/verify.py
+        if ($LASTEXITCODE) { throw '机位、天气或动态验证失败，原工程保持不变。' }
+        & $Blender @cmd $check --python-exit-code 5 -P src/flight_render.py '--' '--verify'
+        if ($LASTEXITCODE) { throw '4K 漫游验证失败，原工程保持不变。' }
+        if ($Task -ne 'check') {
+            $target = Join-Path $PSScriptRoot '潮南热电厂.blend'
+            if (Test-Path -LiteralPath $target) {
+                if ($previous -ne (Get-FileHash -LiteralPath $target).Hash) { throw '生成期间主工程已被编辑，已保留两个版本。' }
+                $backup = Join-Path $work ('原工程_' + (Get-Date -Format yyyyMMdd_HHmmss_fff) + '.blend')
+                [System.IO.File]::Replace((Resolve-Path -LiteralPath $stage).Path,$target,$backup)
+                Write-Host "已保留上次工程 $backup"
+            } else {
+                Move-Item -LiteralPath $stage -Destination $target
+            }
+        }
+        Write-Host "统一工程验证通过 $( (Resolve-Path -LiteralPath $scene).Path )"
     }
     if ($Task -in 'weather','render','audit','walk','windows','facade' -and -not (Test-Path -LiteralPath $scene)) {
         throw '未找到工程。请先双击一键生成.cmd，或执行 .\rebuild.ps1 -Task build -Setup。'

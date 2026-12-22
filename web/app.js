@@ -32,17 +32,26 @@ if(safe)$('quality').value='eco';
 if(fallback){
  $('memory').textContent='返回自动模式';$('memory').href='index.html';
 }
+const points=window.CN_SCENE?.views||{};
 const views=[
  ['全景','plane',[-165,-92,89,24,-12,24]],
  ['街道','road',CN_PATH[0].slice(0,6)],
  ['厂区','plant',CN_PATH[144].slice(0,6)],
  ['村庄','city',[-838,93,38,8,-12,30]],
- ['海岸','bay',[1202,-280,45,57,-8,35]]
+ ['海岸','bay',[1202,-280,45,57,-8,35]],
+ // 与统一工程中的「观察 · 城南」使用同一米制机位、方向和水平焦距。
+ ['城南','sun',points['城南']||[-74,-151,24,55.657946,12.436075,26]]
 ];
 const fields=['cloud','rain','haze','wet'],presets=[
  ['晴天','sun',.08,0,.07,0],['多云','partial',.45,0,.15,.03],['阴天','cloud',.92,0,.42,.05],
  ['雨后','wet',.19,0,.17,.78],['降雨','rain',.99,.73,.49,1],['浓雾','fog',.84,0,1,.36]];
 let pose=views[0][2].slice(),time=7.1,weather=presets[3].slice(2),cycle=false,route=false,play=false,cursor=0,active=0;
+const afternoon=[.16,0,.078,.028],motion=World.atmosphere(window.CN_SCENE?.motion);
+const initial=window.CN_SCENE?.manual;
+if(initial){
+ time=initial.hour;weather=[initial.cloud,initial.rain,initial.haze,initial.wet];
+ $('followWeather').checked=false;
+}
 let count=0,last=0,dirty=true,tickTime=0,update=0,frames=0,drag=null,pressed=new Set(),routeLamp=1,routeEV=0;
 const pad=x=>String(x).padStart(2,'0'),hm=m=>pad(Math.floor(m/60))+':'+pad(Math.floor(m%60));
 const redraw=()=>{count=0;dirty=true};
@@ -66,8 +75,10 @@ function clock(){
  $('clock').textContent=hm(m);
  if(document.activeElement!==$('time'))$('time').value=hm(m);
  $('hour').value=m;
+ $('sunny').setAttribute('aria-pressed',String(m===1020&&weather.every((x,i)=>Math.abs(afternoon[i]-x)<.005)));
 }
 function weatherUI(){
+ clock();
  fields.forEach((id,i)=>{$(id).value=Math.round(100*weather[i]);showRange(id,$(id).value+'%')});
  const sel=presets.findIndex(p=>weather.every((x,i)=>Math.abs(p[i+2]-x)<.005));
  [...$('presets').children].forEach((e,i)=>e.classList.toggle('active',sel===i));
@@ -101,17 +112,24 @@ function rotate(x,y){
  const gain=2.5/pose[5]*(sensitivity.valueAsNumber/100);
  pose[3]-=x*gain;pose[4]=clip(pose[4]-y*gain,-89.5,89.5);
 }
-function setTime(t){leave();routeLamp=1;routeEV=0;changeCycle(false);time=(t%24+24)%24;clock();redraw()}
-function setWeather(i){leave();weather=presets[i].slice(2);weatherUI();redraw()}
+function holdWeather(){
+ $('followWeather').checked=false;routeLamp=1;routeEV=0;
+}
+function setTime(t){holdWeather();changeCycle(false);time=(t%24+24)%24;clock();redraw()}
+function setWeather(i){holdWeather();weather=presets[i].slice(2);weatherUI();redraw()}
 function routeAt(t){
  cursor=clip(t,0,150);const i=Math.min(Math.floor(cursor*4),599);
  const p=blend(CN_PATH[i],CN_PATH[i+1],cursor*4-i);
- pose=p.slice(0,6);time=(p[6]%24+24)%24;weather=[p[7],p[12],p[8],p[9]].map(x=>clip(x));
- routeLamp=p[10];routeEV=p[11];
- $('seek').value=cursor;showRange('seek');$('position').textContent=hm(cursor)+' / 02:30';clock();weatherUI();redraw();
+ pose=p.slice(0,6);
+ if($('followWeather').checked){
+  time=(p[6]%24+24)%24;weather=[p[7],p[12],p[8],p[9]].map(x=>clip(x));
+  routeLamp=p[10];routeEV=p[11];weatherUI();
+ }
+ $('seek').value=cursor;showRange('seek');$('position').textContent=hm(cursor)+' / 02:30';redraw();
 }
 function tour(){
- changeCycle(false);choose(-1);play=!play;
+ if($('followWeather').checked)changeCycle(false);
+ choose(-1);play=!play;
  if(!route||cursor>=150){route=true;routeAt(0)}
  routeUI();
 }
@@ -119,15 +137,32 @@ function button(id,name,symbol,fn,tip){
  const b=document.createElement('button');b.innerHTML='<i>'+icon(symbol)+'</i>'+name;b.title=tip||name;b.onclick=fn;$(id).appendChild(b);return b;
 }
 presets.forEach(([name,s],i)=>button('presets',name,s,()=>setWeather(i)));
+$('viewKeys').textContent='1 – '+views.length;
 views.forEach(([name,s],i)=>button('views',name,s,()=>go(i),name+' · '+(i+1)));
 const start=button('views','航线','play',tour,'播放原片航线 · 空格');start.id='tour';start.className='route';
 $('seek').oninput=()=>{play=false;routeUI();routeAt(+$('seek').value)};
 $('stop').onclick=leave;
-$('cycle').onclick=()=>{leave();changeCycle(!cycle);redraw()};
+$('cycle').onclick=()=>{holdWeather();changeCycle(!cycle);redraw()};
+$('followWeather').onchange=()=>{
+ if($('followWeather').checked){
+   changeCycle(false);if(route)routeAt(cursor);
+ }else holdWeather();
+ redraw();
+};
+$('sunny').onclick=()=>{setTime(17);weather=afternoon.slice();weatherUI()};
 $('time').oninput=()=>{if($('time').value)setTime($('time').valueAsNumber/3600000)};
 $('time').onblur=clock;
 $('hour').oninput=()=>setTime(+$('hour').value/60);
-fields.forEach((id,i)=>$(id).oninput=()=>{leave();weather[i]=Number($(id).value)/100;weatherUI();redraw()});
+fields.forEach((id,i)=>$(id).oninput=()=>{holdWeather();weather[i]=Number($(id).value)/100;weatherUI();redraw()});
+for(const [id,format] of Object.entries({
+ wind:n=>n.toFixed(1)+' m/s',heading:n=>['东','东北','北','西北','西','西南','南','东南'][Math.round(n/45)%8]+' '+Math.round(n)+'°',
+ steam:n=>n?Math.round(n*100)+'%':'关闭',rate:n=>n?n.toFixed(1)+'×':'暂停'
+})){
+ const el=$(id);el.value=motion[id];
+ el.oninput=()=>{motion[id]=el.valueAsNumber;showRange(id,format(motion[id]));redraw()};
+ el.oninput();
+}
+if(!motion.stack){$('steam').disabled=true;showRange('steam','无烟囱')}
 function levels(){
  showRange('peak',$('peak').value+' nit');showRange('exposure',($('exposure').value/10).toFixed(1)+' EV');redraw();
 }
@@ -178,7 +213,7 @@ function bindControls(){
    if(e.code.startsWith('Key')){canvas.focus();manual()}return;
   }
   if(e.repeat)return;
-  if(/^Digit[12345]$/.test(e.code)){go(Number(e.code.slice(-1))-1);return}
+  if(/^Digit[1-9]$/.test(e.code)&&Number(e.code.slice(-1))<=views.length){go(Number(e.code.slice(-1))-1);return}
   const command={Space:tour,KeyF:$('full').onclick,KeyR:()=>go(0),KeyH:$('hide').onclick,Escape:display.cancel}[e.code];
   if(command){e.preventDefault();command()}
  });
@@ -203,6 +238,7 @@ function tick(now){
  if(broken)return;
  if(document.hidden){requestAnimationFrame(tick);return}
  const dt=last?Math.min(.1,(now-last)*.001):0;last=now;
+ motion.advance(dt);
  if(pressed.size||stick[0]||stick[1]||stick[2])move(dt);
  if(play){routeAt(cursor+dt);if(cursor===150){play=false;routeUI()}}
  if(cycle){time=(time+dt*.1)%24;clock();redraw()}
@@ -213,11 +249,13 @@ function tick(now){
  const width=Math.max(2,Math.round(innerWidth*factor)),height=Math.max(2,Math.round(innerHeight*factor));
  if(width!==canvas.width||height!==canvas.height){canvas.width=width;canvas.height=height;redraw()}
  const rain=weather[1],maxSamples=engine.reverse?limit:1;
- if(!dirty&&count>=maxSamples&&(!rain||now-tickTime<31)){
+ const animated=motion.rate>0&&(rain||motion.wind||motion.steam||motion.pulse&&(time<6.4||time>17.6));
+ if(!dirty&&count>=maxSamples&&(!animated||now-tickTime<31)){
   requestAnimationFrame(tick);return;
  }
  const hx=18/pose[5]*Math.min(1,Math.sqrt(width/height)),j=count%maxSamples;
- const f={...World.view(pose),...World.sky(time,weather[0],weather[2],weather[3],rain),width,height,near:.055,far:26000,hx,hy:hx*height/width,lod,mode:$('output').value,peak:+$('peak').value,seconds:now*.001,exposure:$('exposure').value/10,history:Math.min(rain?.46:1,count/(count+1)),jitter:j?[radical(j,2)-.5,radical(j,3)-.5]:[0,0]};
+ const view=World.view(pose);
+ const f={...view,...World.sky(time,weather[0],weather[2],weather[3],rain),...motion.sample(view.right),width,height,near:.055,far:26000,hx,hy:hx*height/width,lod,mode:$('output').value,peak:+$('peak').value,exposure:$('exposure').value/10,history:Math.min(animated?(rain?.46:.78):1,count/(count+1)),jitter:j?[radical(j,2)-.5,radical(j,3)-.5]:[0,0]};
  f.night*=routeLamp;f.exposure+=routeEV*.22;
  stream.update(f);
  f.vp=World.projection(f,!!engine.reverse);f.calls=World.select(f);
@@ -225,7 +263,7 @@ function tick(now){
   if(dirty){compass();screen()}
   dirty=false;count++;frames++;tickTime=now;
   if(now-update>500||count===maxSamples){
-   if(!$('stats').hidden)$('stats').textContent=width+' × '+height+'  '+(count===maxSamples&&!rain?'静止':Math.round(frames*1000/(now-update))+' FPS')+'\n'+pose.slice(0,3).map(x=>x.toFixed(1)).join('   ')+' m\n模型 '+((engine.residentBytes??stream.stat.bytes)/1048576).toFixed(1)+' MiB · '+stream.stat.loaded+' 块';
+   if(!$('stats').hidden)$('stats').textContent=width+' × '+height+'  '+(count===maxSamples&&!animated?'静止':Math.round(frames*1000/(now-update))+' FPS')+'\n'+pose.slice(0,3).map(x=>x.toFixed(1)).join('   ')+' m\n模型 '+((engine.residentBytes??stream.stat.bytes)/1048576).toFixed(1)+' MiB · '+stream.stat.loaded+' 块';
    update=now;frames=0;
   }
   if(!ready){$('loading').classList.add('hidden');$('loading').hidden=true;ready=true;performance.mark('factory-visible')}

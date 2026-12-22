@@ -1,4 +1,4 @@
-"""将原灯光、只改湿路的两份工程制作成八个同机位镜头的 4K HDR10 定帧片。"""
+"""从同一主工程切换清晨与蓝调，制作八个同机位镜头的 4K HDR10 定帧片。"""
 import argparse
 import json
 from pathlib import Path
@@ -10,7 +10,7 @@ sys.dont_write_bytecode=True
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
 from tour_weather import STILLS,STYLES
-from rain_proof import OUT,VIEWS,check_optics
+from rain_proof import check_optics,prepare,set_view
 
 WORK=ROOT/'tmp/tour/rain/film4k'
 TARGET=ROOT/'潮南漫游_雨后清晨与蓝调_4K_HDR10定帧.mp4'
@@ -19,12 +19,9 @@ SIZE=(3840,2160)
 FPS=30
 HOLD=2*FPS
 
-def master(key):
-    return OUT/(VIEWS[key][1]+'_只改湿路.blend')
+PROJECT=ROOT/'潮南热电厂.blend'
 
 def still(key,frame):
-    if frame==VIEWS[key][0]:
-        return OUT/(master(key).stem+'_PQ.png')
     return WORK/f'{key}_{frame:04}.png'
 
 def complete(path):
@@ -39,7 +36,11 @@ def complete(path):
 def render(key):
     import bpy,weather_panel as ui
     sc=bpy.context.scene
-    assert Path(bpy.data.filepath).resolve()==master(key).resolve()
+    from render_master import prepare_batch
+    assert Path(bpy.data.filepath).resolve()==PROJECT.resolve()
+    prepare_batch(sc)
+    prepare(sc,'surface',48,3)
+    set_view(sc,key,sc.world,sc.view_settings.exposure)
     assert sc.get('雨后材质版本')==2 and sc.camera.animation_data
     check_optics(sc)
     r=sc.render
@@ -69,16 +70,11 @@ def render(key):
         assert lamp.type=='POINT' and abs(lamp.energy-(0 if key=='sunrise' else 393.76))<.001
         p=still(key,f)
         note=WORK/f'{key}_{f:04}.json'
-        info=dict(frame=f,view=key,version=master(key).stat().st_mtime_ns,settings=STYLES[key],
+        info=dict(frame=f,view=key,version=PROJECT.stat().st_mtime_ns,settings=STYLES[key],
                   camera=[list(row) for row in sc.camera.matrix_world],lens=sc.camera.data.lens,
                   exposure=sc.view_settings.exposure,energy=lamp.energy,samples=sc.cycles.samples)
         expected=json.dumps(info,ensure_ascii=False,indent=2)
-        if f==VIEWS[key][0]:
-            saved=json.loads(master(key).with_suffix('.json').read_text('utf8'))
-            assert saved['帧']==f and saved['世界变换']==info['camera'] and saved['采样']==48
-            assert complete(p)
-            print('复用已核验的 4K 原始 PQ 帧',key,f,flush=True)
-        elif complete(p) and note.is_file() and note.read_text('utf8')==expected:
+        if complete(p) and note.is_file() and note.read_text('utf8')==expected:
             print('继续使用已完成帧',key,f,flush=True)
         else:
             work=p.with_suffix('.writing.png')
@@ -94,10 +90,7 @@ def frames():
     from master_queue import executable,child_env
     WORK.mkdir(parents=True,exist_ok=True)
     for key in ORDER:
-        if not master(key).exists() or not complete(still(key,VIEWS[key][0])):
-            subprocess.run([sys.executable,'-B','src/rain_proof.py','--mode','surface','--views',key,
-                            '--samples','48','--save'],cwd=ROOT,check=True)
-        cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec',str(master(key).relative_to(ROOT)),
+        cmd=[str(executable()),'-b','--factory-startup','--disable-autoexec',PROJECT.name,
              '--python-exit-code','5','-P','src/rain_film_4k.py','--',key]
         with (WORK/'render.log').open('ab') as log:
             subprocess.run(cmd,cwd=ROOT,env=child_env(),check=True,stdout=log,stderr=subprocess.STDOUT,
@@ -109,7 +102,7 @@ def make_film():
     for key in ORDER:
         for f in STILLS:
             note=json.loads((WORK/f'{key}_{f:04}.json').read_text('utf8'))
-            assert note['version']==master(key).stat().st_mtime_ns
+            assert note['version']==PROJECT.stat().st_mtime_ns
             assert note['settings']==list(STYLES[key]) and note['samples']==48
             paths.append(still(key,f))
     assert len(paths)==8 and all(map(complete,paths))

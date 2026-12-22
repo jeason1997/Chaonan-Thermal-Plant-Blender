@@ -5,6 +5,7 @@ import geo,bpy
 from weather import drive
 def install():
  from nightshift import glow
+ from streetlight import road,garden
  rng=Random(2306)
  col=geo.collection('村镇 · 路灯与沿街照明')
  geo.group('村镇 · 街灯灯杆和反光罩')
@@ -36,10 +37,9 @@ def install():
    a=side*(dy!=0);b=side*(dx!=0)
    p=x+dx*i+a*width;q=y+dy*i+b*width
    u=p-a*1.56;v=q-b*1.56;h=height
-   geo.cyl((p,q,h/2-.28),.091,h-.46,'8f8b83',6,.053)
-   geo.rod((p,q,h-.65),(u,v,h+.17),.059,'929496',5)
-   geo.box((u,v,h+.17),(.39+.45*abs(a),.39+.45*abs(b),.16),'777578')
-   if rng.random()<.058:continue
+   off=rng.random()<.058
+   road(p,q,u,v,h,top=.184*.365,rad=.184,blank=off)
+   if off:continue
    source(tag if rng.random()>.09 else '路口',u,v,h,.184)
  line(-174,-560,0,37,21,6.74,'街道',9.35,True)
  line(-147,-121,36,0,14,7.8,'路口')
@@ -56,21 +56,13 @@ def install():
                             (30,333,5.1),(30,372,5.1),(49,318.5,5.4),(77,318.5,5.4),
                             (103,345,6.2),(103,425,6.2),(103,473,6.2),(69,296,3.84),
                             (83,275,3.7),(202,337,4.92),(198,474,4.92),(24,293,3.52)]):
-  if i<4:
-   geo.rod((x,y,z+.1),(x,y+2.06,z+.47),.049,'8b8885',6)
-  else:geo.cyl((x,y,z*.5),.079,z,'797674',6,.052)
-  geo.cyl((x,y,z+.14),.19,.128,'777578',8)
+  garden(x,y,z,.149,wall=i<4)
   source('檐下' if i<8 else '园区',x,y,z,.149)
  # 巷灯用各自住宅布局生成的坐标，保留无路的黑暗田野
  for tag,x,y,z in geo.lamps:
   if tag!='村巷':continue
   far=hypot(x,y)>1100.
-  geo.cyl((x,y,z*.5),.061,z,'817d78',18,.037)
-  for h,r in ((.064,.134),(.138,.108),(.39,.079),(z-.075,.081)):
-   geo.cyl((x,y,h),r,.111,'737578',24)
-  for dx in (-.075,.075):
-   for dy in (-.075,.075):geo.cyl((x+dx,y+dy,.127),.013,.049,'929496',6)
-  geo.cyl((x,y,z+.139),.237,.083,'746d62',8)
+  garden(x,y,z,.177 if not far else .215)
   source('巷尾' if rng.random()>.24 else '村道',x,y,z,.177 if not far else .215,not far or rng.random()<.36)
  geo.flush()
  print('道路、巷灯及檐下点光源',count,flush=True)

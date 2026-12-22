@@ -425,17 +425,9 @@ def palm(x,y,h):
         mesh(v,faces,col)
 
 def car(x,y):
+    from parked_cars import parked
     body=R.choice(['d9d8ce','30353b','dedbd7','78808a','8d4a42'])
-    b(x,y,.85,4.23,1.78,.75,body)
-    b(x-.14,y,1.24,2.54,1.64,.58,'232b35')
-    b(x-.22,y,1.55,2.21,1.55,.17,body)
-    for s in (-1,1):
-        b(x-.1,y+s*.83,1.31,.13,.06,.41,body)
-        for k in (-1,1):
-            rod((x+k*1.36,y+s*.91,.46),(x+k*1.36,y+s*.69,.46),.34,'242323',12)
-            rod((x+k*1.36,y+s*.92,.46),(x+k*1.36,y+s*.93,.46),.19,'95928b',12)
-            b(x+k*2.12,y+s*.57,.97,.07,.43,.23,'992d24' if k==-1 else 'dbd7c3')
-        b(x+s*2.13,y,.68,.08,1.08,.19,'222937')
+    parked(x,y,.13,body)
 
 def forecourt():
     group('行政院 · 门廊、台阶及楼顶机房')
@@ -915,15 +907,12 @@ def campus():
         tree(-109+3.6*j,112,R.uniform(1.5,3.78),j)
         tree(-57,118+R.uniform(-5,5),R.uniform(1.2,3.5),j)
         tree(-117,140+3.8*j,R.uniform(2.6,5.2),j)
+    from streetlight import road as street
     for y in (114,146,177,198):
         for x in (-57,-120,-36.25):
-            cyl((x,y,3.6),.094,7.2,'c6c4bd',8)
-            b(x,y,7.25,1.62,.46,.16,'ddd5ca')
-            cyl((x,y,.61),.19,.79,'8b8378',10,.12)
+            street(x,y,x+.51,y,7.112,foot=.13,twin=True,rad=.245*.58)
             for q in [-1,1]:
-                b(x+q*.51,y,7.15,.47,.34,.076,'bec7c5')
                 lamps.append(('院灯',x+q*.51,y,7.112))
-                rod((x,y,6.45),(x+q*.46,y,7.19),.038,'bfbcb6')
 
 def build():
     R.seed(288)
